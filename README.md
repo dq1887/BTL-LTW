@@ -1,4 +1,5 @@
-backend# BÀI TẬP LỚN MÔN LẬP TRÌNH WEB
+# BÀI TẬP LỚN MÔN LẬP TRÌNH WEB
+
 # DỰ ÁN HRM INTERNAL - HỆ THỐNG QUẢN LÝ NHÂN SỰ & CHẤM CÔNG NỘI BỘ
 
 > **Học phần:** Lập trình Web  
@@ -6,13 +7,13 @@ backend# BÀI TẬP LỚN MÔN LẬP TRÌNH WEB
 
 ### Thành viên nhóm thực hiện
 
-| STT | Họ và tên | Mã sinh viên | Module / Vai trò phụ trách |
-| :---: | :--- | :--- | :--- |
-| 1 | Dương Hoài Nam | B25DCCC150 | Auth, Nhân sự & Phòng ban |
-| 2 | Đỗ Vũ Hồng Quân | B25DCCC198 | Ca làm việc & Lịch phân ca |
-| 3 | Vũ Tuấn Minh | B25DCCC144 | Chấm công & Dashboard|
-| 4 | Đồng Mạnh Cường | B25DCCC048 | Quản lý nghỉ phép |
-| 5 | Phạm Thành Đạt | B25DCCC288 | Tính lương & Bảng lương |
+| STT | Họ và tên       | Mã sinh viên | Module / Vai trò phụ trách |
+| :-: | :-------------- | :----------- | :------------------------- |
+|  1  | Dương Hoài Nam  | B25DCCC150   | Auth, Nhân sự & Phòng ban  |
+|  2  | Đỗ Vũ Hồng Quân | B25DCCC198   | Ca làm việc & Lịch phân ca |
+|  3  | Vũ Tuấn Minh    | B25DCCC144   | Chấm công & Dashboard      |
+|  4  | Đồng Mạnh Cường | B25DCCC048   | Quản lý nghỉ phép          |
+|  5  | Phạm Thành Đạt  | B25DCCC288   | Tính lương & Bảng lương    |
 
 ---
 
@@ -50,9 +51,10 @@ Hệ thống tích hợp chặt chẽ 7 phân hệ cốt lõi với luồng dữ
    - Điều hướng lịch trực quan theo tuần (Thứ Hai đến Chủ Nhật) và công cụ phân ca nhanh.
 
 5. **Quản lý Chấm công & Điểm danh (Attendance):**
-   - Nhân viên điểm danh Check-in / Check-out theo thời gian thực.
-   - Tự động đối chiếu ca làm việc, tính toán giờ làm thực tế, phát hiện đi muộn / về sớm.
-   - Thống kê tổng quan tỷ lệ đi làm theo ngày/tháng ngay trên trang Dashboard.
+
+- Nhân viên điểm danh Check-in / Check-out theo thời gian thực (hỗ trợ tối đa 2 lượt/ngày).
+- Tự động đối chiếu lịch phân ca đã công bố (`published`) để phân tách chính xác **Thời gian chuẩn** (làm trong khung giờ ca) và **Tăng ca** (làm ngoài khung giờ ca), tự động đồng bộ sang Bảng lương.
+- Thống kê tổng quan tình hình và tỷ lệ đi làm ngay trên trang Dashboard.
 
 6. **Quản lý Nghỉ phép (Leave Requests):**
    - Đa dạng loại nghỉ phép: Nghỉ phép năm (có lương), nghỉ ốm, việc riêng, thai sản.
@@ -70,7 +72,8 @@ Hệ thống tích hợp chặt chẽ 7 phân hệ cốt lõi với luồng dữ
 ## 3. CÔNG NGHỆ SỬ DỤNG
 
 ### **Frontend (Client-side)**
-- **Core:** React 19, TypeScript, Vite 
+
+- **Core:** React 19, TypeScript, Vite
 - **Routing:** React Router DOM v7
 - **Giao diện & Trải nghiệm (UI/UX):**
   - Hệ thống CSS3 tùy biến hiện đại, đáp ứng chuẩn Responsive.
@@ -79,11 +82,13 @@ Hệ thống tích hợp chặt chẽ 7 phân hệ cốt lõi với luồng dữ
 - **Quản lý phiên:** LocalStorage & Auth Service đính kèm Authorization Header Bearer Token.
 
 ### **Backend (Server-side)**
+
 - **Môi trường & Framework:** Node.js, Express.js (RESTful API chuẩn hóa theo mô hình MVC)
 - **Bảo mật:** JSON Web Token (JWT), `bcryptjs` (băm mật khẩu), CORS middleware
 - **Biến môi trường:** `dotenv`
 
 ### **Cơ sở dữ liệu (Database)**
+
 - **Database:** MongoDB Atlas (Cloud NoSQL Database)
 - **ODM:** Mongoose 9.x (Schema validation, indexing, pre/post hooks, auto timestamps)
 
@@ -130,6 +135,7 @@ BTL-LTW/
 ## 5. HƯỚNG DẪN CÀI ĐẶT & CHẠY DỰ ÁN
 
 ### **Yêu cầu môi trường:**
+
 - **Node.js:** phiên bản `18.x` hoặc cao hơn
 - **npm:** phiên bản `9.x` hoặc cao hơn
 - Kết nối Internet (để kết nối MongoDB Atlas)
@@ -139,21 +145,24 @@ BTL-LTW/
 ### **Bước 1: Cài đặt Backend**
 
 1. Mở cửa sổ dòng lệnh tại thư mục gốc và di chuyển vào `backend`:
+
    ```bash
    cd backend
    ```
 
 2. Cài đặt các gói phụ thuộc:
+
    ```bash
    npm install
    ```
 
 3. Cấu hình file biến môi trường `.env` tại thư mục `backend/`:
+
    ```env
    PORT=5000
-   MONGO_URI=mongodb+srv://<username>:<password>@<cluster-url>/EmployeeManagement?retryWrites=true&w=majority
-   JWT_SECRET=your_super_secret_jwt_key_here
-   NODE_ENV=development
+   MONGO_URI=mongodb+srv://employee_management:emp123@hrm-database.87l2z1y.mongodb.net/EmployeeManagement?retryWrites=true&w=majority
+   JWT_SECRET=HRM_SECRET_KEY_2026_SUPER_SECURE
+   JWT_EXPIRES_IN=1
    ```
 
 4. Khởi chạy máy chủ Backend:
@@ -167,11 +176,13 @@ BTL-LTW/
 ### **Bước 2: Cài đặt Frontend**
 
 1. Mở một cửa sổ dòng lệnh mới và di chuyển vào thư mục `frontend`:
+
    ```bash
    cd frontend
    ```
 
 2. Cài đặt các gói phụ thuộc:
+
    ```bash
    npm install
    ```
@@ -188,11 +199,11 @@ BTL-LTW/
 
 Trang Đăng nhập (`/login`) tích hợp sẵn các nút chọn tài khoản mẫu theo từng quyền hạn để dễ dàng kiểm thử:
 
-| Vai trò (Role) | Email đăng nhập | Mật khẩu mặc định | Quyền hạn tiêu biểu |
-| :--- | :--- | :--- | :--- |
-| **Admin HR** | `nam.duong1@gmail.com` | `123456` | Toàn quyền quản trị nhân sự, cơ cấu phòng ban, phê duyệt nghỉ phép toàn công ty, thiết lập bảng lương |
-| **Trưởng phòng (Manager)** | `an.nguyen2@gmail.com` | `123456` | Quản lý thành viên trong phòng ban, duyệt đơn nghỉ phép của nhân viên trực thuộc |
-| **Nhân viên (Employee)** | `binh.tran3@gmail.com` | `123456` | Điểm danh chấm công, gửi yêu cầu nghỉ phép, xem lịch làm việc cá nhân, xem phiếu lương |
+| Vai trò (Role)             | Email đăng nhập        | Mật khẩu mặc định | Quyền hạn tiêu biểu                                                                                   |
+| :------------------------- | :--------------------- | :---------------- | :---------------------------------------------------------------------------------------------------- |
+| **Admin HR**               | `nam.duong1@gmail.com` | `123456`          | Toàn quyền quản trị nhân sự, cơ cấu phòng ban, phê duyệt nghỉ phép toàn công ty, thiết lập bảng lương |
+| **Trưởng phòng (Manager)** | `an.nguyen2@gmail.com` | `123456`          | Quản lý thành viên trong phòng ban, duyệt đơn nghỉ phép của nhân viên trực thuộc                      |
+| **Nhân viên (Employee)**   | `binh.tran3@gmail.com` | `123456`          | Điểm danh chấm công, gửi yêu cầu nghỉ phép, xem lịch làm việc cá nhân, xem phiếu lương                |
 
 ---
 
@@ -201,11 +212,13 @@ Trang Đăng nhập (`/login`) tích hợp sẵn các nút chọn tài khoản m
 Tất cả các endpoint (ngoại trừ login) đều yêu cầu đính kèm Header: `Authorization: Bearer <Token>`.
 
 ### **1. Xác thực (Auth)**
+
 - `POST /api/auth/login`: Xác thực thông tin đăng nhập, trả về JWT Token và User profile.
 - `PUT /api/auth/change-password`: Đổi mật khẩu tài khoản hiện tại.
 - `GET /api/auth/login-history`: Xem lịch sử đăng nhập.
 
 ### **2. Nhân viên (Employees)**
+
 - `GET /api/employees`: Lấy danh sách nhân viên (hỗ trợ query tìm kiếm, lọc phòng ban, trạng thái).
 - `POST /api/employees`: Thêm mới hồ sơ nhân sự (yêu cầu quyền Admin HR).
 - `GET /api/employees/:id`: Xem thông tin chi tiết một nhân viên.
@@ -215,12 +228,14 @@ Tất cả các endpoint (ngoại trừ login) đều yêu cầu đính kèm Hea
 - `PATCH /api/employees/:id/transfer`: Điều chuyển phòng ban cho nhân sự.
 
 ### **3. Phòng ban (Departments)**
+
 - `GET /api/departments`: Lấy danh sách phòng ban kèm số lượng nhân viên hoạt động.
 - `POST /api/departments`: Thêm mới phòng ban.
 - `PUT /api/departments/:id`: Cập nhật tên/thông tin phòng ban.
 - `DELETE /api/departments/:id`: Xóa phòng ban (ràng buộc kiểm tra không còn nhân sự).
 
 ### **4. Ca làm việc & Lịch phân ca (Shifts & Schedules)**
+
 - `GET /api/shifts`: Lấy danh mục các ca làm việc.
 - `POST /api/shifts`: Thêm mới ca làm việc.
 - `GET /api/schedules`: Lấy lịch phân ca (lọc theo khoảng ngày, phòng ban, nhân viên).
@@ -228,12 +243,14 @@ Tất cả các endpoint (ngoại trừ login) đều yêu cầu đính kèm Hea
 - `DELETE /api/schedules/:id`: Xóa phân ca làm việc.
 
 ### **5. Chấm công (Attendance)**
+
 - `GET /api/attendances`: Lấy bảng chấm công theo ngày/tháng.
 - `POST /api/attendances/check-in`: Ghi nhận giờ vào làm.
 - `POST /api/attendances/check-out`: Ghi nhận giờ về (hoặc `POST /api/attendances/:id/check-out`).
 - `GET /api/attendances/dashboard-stats`: Lấy số liệu thống kê tổng quan cho Dashboard.
 
 ### **6. Nghỉ phép (Leave Requests)**
+
 - `GET /api/leave/types`: Lấy danh mục loại nghỉ phép.
 - `GET /api/leave/schedule-days`: Xem trước số ngày làm việc thực tế trong khoảng xin nghỉ.
 - `GET /api/leave/requests`: Lấy danh sách đơn nghỉ theo phạm vi quyền (Admin / Manager / Employee).
@@ -243,6 +260,7 @@ Tất cả các endpoint (ngoại trừ login) đều yêu cầu đính kèm Hea
 - `POST /api/leave/requests/:id/reject`: Quản lý / Admin từ chối đơn nghỉ phép.
 
 ### **7. Bảng lương (Payroll)**
+
 - `GET /api/payroll`: Lấy danh sách bảng lương theo kỳ.
 - `POST /api/payroll/finalize`: Chốt bảng lương tháng (yêu cầu quyền Kế toán / Giám đốc).
 - `PUT /api/payroll/edit`: Chỉnh sửa thông tin bảng lương (yêu cầu quyền Kế toán / Giám đốc).
@@ -253,8 +271,9 @@ Tất cả các endpoint (ngoại trừ login) đều yêu cầu đính kèm Hea
 ---
 
 ## 7. ĐIỂM NỔI BẬT VỀ MẶT KỸ THUẬT & TRẢI NGHIỆM
+
 - **Toàn vẹn dữ liệu (Data Integrity):** Áp dụng xóa mềm (`soft-delete`) cho nhân sự để bảo vệ tính nhất quán của bảng lương và lịch sử chấm công quá khứ.
-- **Tối ưu UI/UX hiện đại:** 
+- **Tối ưu UI/UX hiện đại:**
   - Toàn bộ dropdown select sử dụng React Component riêng, khắc phục hoàn toàn nhược điểm thẻ `<select>` nguyên bản của hệ điều hành.
   - Hộp thoại xác nhận đăng xuất được gắn ra `document.body` qua **React Portal**, đảm bảo căn giữa màn hình tuyệt đối và loại bỏ lỗi đè lớp giao diện.
 - **Hiệu năng & Tương thích:** Tích hợp bộ chuyển đổi giao diện **Dark / Light Theme** mượt mà, lưu trạng thái người dùng trong `localStorage`.
