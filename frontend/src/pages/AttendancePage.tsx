@@ -329,8 +329,6 @@ export default function AttendancePage() {
                             }}
                           >
                             {formatDateVN(att.checkOutAt)}
-                            {formatDateVN(att.checkOutAt) !== att.workDate &&
-                              " (Hôm sau)"}
                           </span>
                         </>
                       ) : (
