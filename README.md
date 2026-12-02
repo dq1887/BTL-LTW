@@ -45,15 +45,14 @@ Hệ thống tích hợp chặt chẽ 7 phân hệ cốt lõi với luồng dữ
    - Thống kê tự động quân số thực tế của từng phòng ban (chỉ tính nhân viên `active`).
    - Tạo mới, chỉnh sửa thông tin phòng ban, chặn xóa phòng ban nếu còn nhân sự trực thuộc.
 
-4. **Quản lý Ca & Lịch phân ca (Shifts & Schedules):**
-   - Thiết lập danh mục ca làm việc: Ca sáng, ca chiều, ca hành chính (tên ca, giờ bắt đầu, giờ kết thúc).
-   - Bảng phân ca làm việc chi tiết theo từng ngày/tuần cho từng nhân viên (`WorkSchedule`).
-   - Điều hướng lịch trực quan theo tuần (Thứ Hai đến Chủ Nhật) và công cụ phân ca nhanh.
-
-5. **Quản lý Chấm công & Điểm danh (Attendance):**
-
+4.  **Quản lý Ca & Lịch phân ca (Shifts & Schedules):**
+    - Thiết lập danh mục ca làm việc: Ca sáng, ca chiều, ca hành chính (tên ca, giờ bắt đầu, giờ kết thúc).
+    - Bảng phân ca làm việc chi tiết theo từng ngày/tuần cho từng nhân viên (`WorkSchedule`).
+    - Điều hướng lịch trực quan theo tuần (Thứ Hai đến Chủ Nhật) và công cụ phân ca nhanh.
+5.  **Quản lý Chấm công & Điểm danh (Attendance):**
 - Nhân viên điểm danh Check-in / Check-out theo thời gian thực (hỗ trợ tối đa 2 lượt/ngày).
 - Tự động đối chiếu lịch phân ca đã công bố (`published`) để phân tách chính xác **Thời gian chuẩn** (làm trong khung giờ ca) và **Tăng ca** (làm ngoài khung giờ ca), tự động đồng bộ sang Bảng lương.
+- Không cho phép Check-in / Check-out khi đã có đơn xin nghỉ phép trong ngày hôm đó.
 - Thống kê tổng quan tình hình và tỷ lệ đi làm ngay trên trang Dashboard.
 
 6. **Quản lý Nghỉ phép (Leave Requests):**
