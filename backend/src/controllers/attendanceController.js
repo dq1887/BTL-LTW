@@ -2,6 +2,7 @@ const Employee = require("../models/Employee");
 const Attendance = require("../models/Attendance");
 const Schedule = require("../models/Schedule");
 const Department = require("../models/Department");
+const LeaveRequest = require("../models/LeaveRequest");
 const AppError = require("../utils/appError");
 const catchAsync = require("../utils/catchAsync");
 const { recalcPayroll } = require("../utils/payrollHelper");
@@ -16,6 +17,21 @@ const buildShiftDateTime = (workDate, timeStr) => {
     .split(":")
     .map((n) => String(Number(n)).padStart(2, "0"));
   return new Date(`${workDate}T${hours}:${minutes}:00.000+07:00`);
+};
+
+const findApprovedLeaveForDate = async (employeeId, workDate) => {
+  if (!employeeId || !workDate) return null;
+  return LeaveRequest.findOne({
+    employeeId,
+    status: "approved",
+    startDate: { $lte: workDate },
+    endDate: { $gte: workDate },
+    $or: [
+      { scheduledDates: workDate },
+      { scheduledDates: { $size: 0 } },
+      { scheduledDates: { $exists: false } },
+    ],
+  }).lean();
 };
 
 const clampToWorkDate = (inTime, outTime, workDate) => {
@@ -119,6 +135,15 @@ exports.checkIn = catchAsync(async (req, res, next) => {
 
   const { scheduleId, workDate } = req.body;
   const targetDate = workDate || getTodayVN();
+  const approvedLeave = await findApprovedLeaveForDate(employeeId, targetDate);
+  if (approvedLeave) {
+    return next(
+      new AppError(
+        `Bạn đang có đơn nghỉ phép đã được duyệt vào ngày ${targetDate}, không thể chấm công Vào ca!`,
+        400,
+      ),
+    );
+  }
 
   const activeShift = await Attendance.findOne({
     employeeId,
@@ -200,6 +225,19 @@ exports.checkOut = catchAsync(async (req, res, next) => {
       }).sort({ checkInAt: -1 });
 
   if (!attendance) {
+    const todayStr = getTodayVN();
+    const approvedLeaveToday = await findApprovedLeaveForDate(
+      currentUserId,
+      todayStr,
+    );
+    if (approvedLeaveToday) {
+      return next(
+        new AppError(
+          `Bạn đang có đơn nghỉ phép đã được duyệt vào ngày ${todayStr}, không thể chấm công Tan ca!`,
+          400,
+        ),
+      );
+    }
     return next(new AppError("Bạn chưa có ca nào đang mở để Tan ca!", 404));
   }
 
@@ -208,6 +246,19 @@ exports.checkOut = catchAsync(async (req, res, next) => {
       new AppError(
         "Bạn không thể Tan ca cho bản ghi chấm công của người khác!",
         403,
+      ),
+    );
+  }
+
+  const approvedLeave = await findApprovedLeaveForDate(
+    attendance.employeeId,
+    attendance.workDate,
+  );
+  if (approvedLeave) {
+    return next(
+      new AppError(
+        `Bạn đang có đơn nghỉ phép đã được duyệt vào ngày ${attendance.workDate}, không thể chấm công Tan ca!`,
+        400,
       ),
     );
   }
