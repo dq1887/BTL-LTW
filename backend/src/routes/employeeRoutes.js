@@ -1,5 +1,6 @@
 const express = require("express");
 const router = express.Router();
+const { protect, authorize } = require("../middleware/authMiddleware");
 const {
   getEmployees,
   getEmployeeById,
@@ -10,16 +11,29 @@ const {
   restoreEmployee,
 } = require("../controllers/employeeController");
 
-router.route("/").get(getEmployees).post(createEmployee);
+router.use(protect);
+
+router
+  .route("/")
+  .get(getEmployees)
+  .post(authorize("admin_hr", "manager"), createEmployee);
 
 router
   .route("/:id")
   .get(getEmployeeById)
-  .patch(updateEmployee)
-  .delete(deleteEmployee);
+  .patch(authorize("admin_hr", "manager"), updateEmployee)
+  .delete(authorize("admin_hr", "manager"), deleteEmployee);
 
-router.patch("/:id/transfer", transferDepartment);
+router.patch(
+  "/:id/transfer",
+  authorize("admin_hr", "manager"),
+  transferDepartment,
+);
 
-router.patch("/:id/restore", restoreEmployee);
+router.patch(
+  "/:id/restore",
+  authorize("admin_hr", "manager"),
+  restoreEmployee,
+);
 
 module.exports = router;

@@ -87,6 +87,7 @@ const login = async (req, res) => {
 const changePassword = async (req, res) => {
   try {
     const { currentPassword, newPassword, confirmPassword } = req.body;
+    // Chỉ lấy employeeId từ req.user (đã xác thực qua JWT), tuyệt đối không lấy từ req.body để tránh IDOR
     const employeeId = req.user?._id;
     if (!employeeId) {
       return res.status(401).json({
@@ -164,6 +165,7 @@ const changePassword = async (req, res) => {
 
 const getLoginHistory = async (req, res) => {
   try {
+    // Chỉ lấy employeeId từ req.user (đã xác thực qua JWT), tuyệt đối không lấy từ req.body để tránh IDOR
     const employeeId = req.user?._id;
     if (!employeeId) {
       return res.status(401).json({

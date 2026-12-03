@@ -23,6 +23,7 @@ const getEmployees = async (req, res) => {
 
     const count = await Employee.countDocuments(query);
     let queryBuilder = Employee.find(query)
+      .select("-password")
       .populate("departmentId", "name code")
       .sort({ createdAt: -1 });
 
@@ -47,6 +48,7 @@ const getEmployees = async (req, res) => {
 const getEmployeeById = async (req, res) => {
   try {
     const employee = await Employee.findById(req.params.id)
+      .select("-password")
       .populate("departmentId", "name code")
       .populate("transferHistory.oldDepartment", "name code")
       .populate("transferHistory.newDepartment", "name code");

@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { protect } = require("../middleware/authMiddleware");
+const { protect, authorize } = require("../middleware/authMiddleware");
 
 const {
   checkIn,
@@ -10,7 +10,7 @@ const {
   resetAllAttendancesAPI,
 } = require("../controllers/attendanceController");
 
-router.delete("/reset-all", protect, resetAllAttendancesAPI);
+router.delete("/reset-all", protect, authorize("admin_hr"), resetAllAttendancesAPI);
 
 router.post("/check-in", protect, checkIn);
 router.post("/check-out", protect, checkOut);
