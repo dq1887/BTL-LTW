@@ -1,5 +1,6 @@
 const Department = require("../models/Department");
 const Employee = require("../models/Employee");
+
 const getDepartments = async (req, res) => {
   try {
     const departments = await Department.find().sort({ createdAt: 1 });
@@ -24,6 +25,7 @@ const getDepartments = async (req, res) => {
   }
 };
 
+
 const getDepartmentById = async (req, res) => {
   try {
     const department = await Department.findById(req.params.id);
@@ -47,6 +49,7 @@ const getDepartmentById = async (req, res) => {
   }
 };
 
+
 const getDepartmentEmployees = async (req, res) => {
   try {
     const employees = await Employee.find({ departmentId: req.params.id })
@@ -57,6 +60,7 @@ const getDepartmentEmployees = async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 };
+
 
 const createDepartment = async (req, res) => {
   try {
@@ -77,6 +81,7 @@ const createDepartment = async (req, res) => {
   }
 };
 
+
 const updateDepartment = async (req, res) => {
   try {
     const updatedDept = await Department.findByIdAndUpdate(
@@ -91,6 +96,7 @@ const updateDepartment = async (req, res) => {
     res.status(400).json({ message: error.message });
   }
 };
+
 
 const deleteDepartment = async (req, res) => {
   try {

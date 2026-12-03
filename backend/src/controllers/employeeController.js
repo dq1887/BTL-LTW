@@ -1,5 +1,6 @@
 const Employee = require("../models/Employee");
 const Department = require("../models/Department");
+
 const getEmployees = async (req, res) => {
   try {
     const page = Number(req.query.page) || 1;
@@ -42,6 +43,7 @@ const getEmployees = async (req, res) => {
   }
 };
 
+
 const getEmployeeById = async (req, res) => {
   try {
     const employee = await Employee.findById(req.params.id)
@@ -56,6 +58,7 @@ const getEmployeeById = async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 };
+
 
 const createEmployee = async (req, res) => {
   try {
@@ -79,6 +82,7 @@ const createEmployee = async (req, res) => {
   }
 };
 
+
 const updateEmployee = async (req, res) => {
   try {
     const updatedEmployee = await Employee.findByIdAndUpdate(
@@ -93,6 +97,7 @@ const updateEmployee = async (req, res) => {
     res.status(400).json({ message: error.message });
   }
 };
+
 
 const transferDepartment = async (req, res) => {
   try {
@@ -131,6 +136,7 @@ const transferDepartment = async (req, res) => {
   }
 };
 
+
 const deleteEmployee = async (req, res) => {
   try {
     const employee = await Employee.findByIdAndUpdate(
@@ -149,6 +155,7 @@ const deleteEmployee = async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 };
+
 
 const restoreEmployee = async (req, res) => {
   try {

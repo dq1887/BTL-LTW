@@ -14,6 +14,7 @@ export interface Department {
   updatedAt?: string;
 }
 
+
 const getAuthHeaders = (): HeadersInit => {
   const token = localStorage.getItem("token") || "";
   const headers: Record<string, string> = {

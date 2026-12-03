@@ -1,6 +1,8 @@
 const jwt = require("jsonwebtoken");
 const Employee = require("../models/Employee");
 
+
+
 const protect = async (req, res, next) => {
   let token;
   if (
@@ -28,6 +30,7 @@ const protect = async (req, res, next) => {
   if (!token)
     return res.status(401).json({ message: "Chưa cung cấp Token xác thực" });
 };
+
 
 const authorize = (...roles) => {
   return (req, res, next) => {

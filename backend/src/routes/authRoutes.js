@@ -1,12 +1,15 @@
 const express = require("express");
 const router = express.Router();
-const { login } = require("../controllers/authController");
-router.post("/login", login);
 const {
+  login,
   changePassword,
   getLoginHistory,
 } = require("../controllers/authController");
+const { protect } = require("../middleware/authMiddleware");
 
-router.put("/change-password", changePassword);
-router.get("/login-history", getLoginHistory);
+router.post("/login", login);
+
+router.put("/change-password", protect, changePassword);
+router.get("/login-history", protect, getLoginHistory);
+
 module.exports = router;

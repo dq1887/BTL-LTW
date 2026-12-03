@@ -13,6 +13,7 @@ export interface LoginResponse {
   user: User;
 }
 
+
 export const authService = {
   async login(email: string, password: string): Promise<LoginResponse> {
     const res = await fetch(`${API_AUTH_URL}/login`, {
@@ -27,6 +28,7 @@ export const authService = {
     if (!res.ok) {
       throw new Error(data.message || "Đăng nhập thất bại!");
     }
+
 
     localStorage.setItem("token", data.token);
     localStorage.setItem("user", JSON.stringify(data.user));
@@ -51,6 +53,7 @@ export const authService = {
   isAuthenticated(): boolean {
     return !!localStorage.getItem("token");
   },
+
 
   logout() {
     localStorage.removeItem("token");

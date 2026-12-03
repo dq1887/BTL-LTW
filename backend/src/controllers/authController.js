@@ -87,7 +87,20 @@ const login = async (req, res) => {
 const changePassword = async (req, res) => {
   try {
     const { currentPassword, newPassword, confirmPassword } = req.body;
-    const employeeId = req.user ? req.user._id : req.body.employeeId;
+    const employeeId = req.user?._id;
+    if (!employeeId) {
+      return res.status(401).json({
+        success: false,
+        message: "Vui lòng đăng nhập để thực hiện thao tác này!",
+      });
+    }
+
+    if (newPassword === currentPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "Mật khẩu mới không được trùng với mật khẩu hiện tại!",
+      });
+    }
 
     if (!currentPassword || !newPassword || !confirmPassword) {
       return res.status(400).json({
@@ -151,7 +164,13 @@ const changePassword = async (req, res) => {
 
 const getLoginHistory = async (req, res) => {
   try {
-    const employeeId = req.user ? req.user._id : req.query.employeeId;
+    const employeeId = req.user?._id;
+    if (!employeeId) {
+      return res.status(401).json({
+        success: false,
+        message: "Vui lòng đăng nhập để thực hiện thao tác này!",
+      });
+    }
     const employee = await Employee.findById(employeeId).select("loginHistory");
     res.status(200).json({
       success: true,

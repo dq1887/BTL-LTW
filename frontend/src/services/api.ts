@@ -7,6 +7,7 @@ interface Options {
   body?: unknown;
 }
 
+
 async function request(method: string, path: string, opts: Options = {}) {
   const url = new URL(BASE_URL + path);
   if (opts.params) {
