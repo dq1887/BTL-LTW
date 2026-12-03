@@ -1,7 +1,6 @@
 import { useState, useEffect, type SyntheticEvent } from "react";
 import api from "../services/api";
 import "./Schedules.css";
-import CustomSelect from "../components/layouts/CustomSelect";
 
 interface Schedule {
   _id: string;
@@ -156,11 +155,10 @@ export default function Schedules() {
   const [autoLoading, setAutoLoading] = useState(false);
 
   const currentUserRole = getCurrentRole();
-
-  const canManage =
-    currentUserRole === "admin_hr" || currentUserRole === "manager";
-  const canPublish = currentUserRole === "admin_hr";
-  const canDelete = currentUserRole === "admin_hr";
+  const isAdminHr = currentUserRole === "admin_hr";
+  const canManage = isAdminHr;
+  const canPublish = isAdminHr;
+  const canDelete = isAdminHr;
 
   const fetchSchedules = async (silent = false) => {
     try {
@@ -395,6 +393,7 @@ export default function Schedules() {
             title="Chọn ngày"
           >
             <span>{viDate(selectedDate)}</span>
+            {}
             <svg
               className="date-pick-icon"
               width="18"
@@ -412,7 +411,6 @@ export default function Schedules() {
               <line x1="8" y1="2" x2="8" y2="6" />
               <line x1="3" y1="10" x2="21" y2="10" />
             </svg>
-
             <input
               type="date"
               className="date-pick-input"
@@ -563,34 +561,37 @@ export default function Schedules() {
 
             <label className="form-field">
               <span>Nhân viên</span>
-              <CustomSelect
+              <select
                 value={form.employeeId}
-                onChange={(val) => setForm({ ...form, employeeId: val })}
-                placeholder="-- Chọn nhân viên --"
-                options={[
-                  { value: "", label: "-- Chọn nhân viên --" },
-                  ...employees.map((emp) => ({
-                    value: emp._id,
-                    label: `${emp.employeeCode} - ${emp.fullName} (${emp.position || emp.role})`,
-                  })),
-                ]}
-              />
+                onChange={(e) =>
+                  setForm({ ...form, employeeId: e.target.value })
+                }
+                required
+              >
+                <option value="">-- Chọn nhân viên --</option>
+                {employees.map((emp) => (
+                  <option key={emp._id} value={emp._id}>
+                    {emp.employeeCode} - {emp.fullName} (
+                    {emp.position || emp.role})
+                  </option>
+                ))}
+              </select>
             </label>
 
             <label className="form-field">
               <span>Ca làm việc</span>
-              <CustomSelect
+              <select
                 value={form.shiftId}
-                onChange={(val) => setForm({ ...form, shiftId: val })}
-                placeholder="-- Chọn ca --"
-                options={[
-                  { value: "", label: "-- Chọn ca --" },
-                  ...shifts.map((s) => ({
-                    value: s._id,
-                    label: `${s.name} (${s.startTime} - ${s.endTime})`,
-                  })),
-                ]}
-              />
+                onChange={(e) => setForm({ ...form, shiftId: e.target.value })}
+                required
+              >
+                <option value="">-- Chọn ca --</option>
+                {shifts.map((s) => (
+                  <option key={s._id} value={s._id}>
+                    {s.name} ({s.startTime} - {s.endTime})
+                  </option>
+                ))}
+              </select>
             </label>
 
             <label className="form-field">
