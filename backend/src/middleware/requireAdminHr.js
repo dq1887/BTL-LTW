@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const Employee = require("../models/Employee");
+
 const allow =
   (...roles) =>
   async (req, res, next) => {
@@ -20,7 +21,8 @@ const allow =
       if (!user) {
         return res.status(401).json({ message: "Tài khoản không tồn tại!" });
       }
-      if (!roles.includes(user.role)) {
+
+      if (roles.length > 0 && !roles.includes(user.role)) {
         return res.status(403).json({
           message: "Bạn không có quyền thực hiện thao tác này!",
         });

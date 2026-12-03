@@ -10,14 +10,13 @@ const {
 } = require("../controllers/scheduleController");
 const requireAdminHr = require("../middleware/requireAdminHr");
 
-const requireStaff = requireAdminHr.allow("admin_hr");
+const requireLogin = requireAdminHr.allow();
 
-router.get("/", getSchedules);
+router.get("/", requireLogin, getSchedules);
 
-router.post("/", requireStaff, createSchedule);
-router.post("/auto-generate", requireStaff, autoGenerateSchedules);
-router.patch("/:id", requireStaff, updateSchedule);
-
+router.post("/", requireAdminHr, createSchedule);
+router.post("/auto-generate", requireAdminHr, autoGenerateSchedules);
+router.patch("/:id", requireAdminHr, updateSchedule);
 router.delete("/:id", requireAdminHr, deleteSchedule);
 router.post("/:id/publish", requireAdminHr, publishSchedule);
 
