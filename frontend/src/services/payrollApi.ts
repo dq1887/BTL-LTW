@@ -1,4 +1,4 @@
-const BASE_URL = "http://localhost:5000/api";
+import api from "./api";
 
 export interface PayrollRow {
   _id: string | null;
@@ -43,65 +43,65 @@ export interface PayrollEdit {
   note: string;
 }
 
-async function request<T>(
-  method: "GET" | "POST" | "PUT",
-  path: string,
-  options: { params?: Record<string, string>; body?: unknown } = {},
-): Promise<T> {
-  const url = new URL(BASE_URL + path);
-  if (options.params) {
-    Object.entries(options.params).forEach(([key, value]) =>
-      url.searchParams.set(key, value),
-    );
-  }
-
-  const token = localStorage.getItem("token");
-  const res = await fetch(url.toString(), {
-    method,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-  });
-
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.message || "Đã có lỗi xảy ra!");
-  }
-  return data as T;
+export interface PayrollListResponse {
+  canManage: boolean;
+  monthEnded: boolean;
+  currentUserId: string;
+  data: PayrollRow[];
 }
 
-export const getPayrolls = (month: string) =>
-  request<{
-    canManage: boolean;
-    monthEnded: boolean;
-    currentUserId: string;
-    data: PayrollRow[];
-  }>("GET", "/payroll", { params: { month } });
+export interface FinalizeResponse {
+  message: string;
+  count: number;
+  saved: number;
+  total: number;
+  finalizedAt: string;
+}
 
-export const updatePayroll = (body: PayrollEdit) =>
-  request<{ message: string }>("PUT", "/payroll/edit", { body });
+export interface RequestListResponse {
+  canManage: boolean;
+  data: SalaryRequestRow[];
+}
 
-export const finalizePayroll = (month: string) =>
-  request<{
-    message: string;
-    count: number;
-    saved: number;
-    total: number;
-    finalizedAt: string;
-  }>("POST", "/payroll/finalize", { body: { month } });
+export interface MessageResponse {
+  message: string;
+}
 
-export const getRequests = () =>
-  request<{ canManage: boolean; data: SalaryRequestRow[] }>(
-    "GET",
-    "/payroll/requests",
-  );
+// Mọi hàm bên dưới dùng chung api.ts (BASE_URL, gắn token, xử lý lỗi).
+// api.ts trả về { data }, ta bóc data ra để giữ nguyên kiểu trả về cũ.
 
-export const createRequest = (body: { month: string; message: string }) =>
-  request<{ message: string }>("POST", "/payroll/requests", { body });
+export const getPayrolls = async (month: string) => {
+  const { data } = await api.get("/payroll", { params: { month } });
+  return data as PayrollListResponse;
+};
 
-export const handleRequest = (
+export const updatePayroll = async (body: PayrollEdit) => {
+  const { data } = await api.put("/payroll/edit", body);
+  return data as MessageResponse;
+};
+
+export const finalizePayroll = async (month: string) => {
+  const { data } = await api.post("/payroll/finalize", { month });
+  return data as FinalizeResponse;
+};
+
+export const getRequests = async () => {
+  const { data } = await api.get("/payroll/requests");
+  return data as RequestListResponse;
+};
+
+export const createRequest = async (body: {
+  month: string;
+  message: string;
+}) => {
+  const { data } = await api.post("/payroll/requests", body);
+  return data as MessageResponse;
+};
+
+export const handleRequest = async (
   id: string,
   body: { status: "resolved" | "rejected"; reply: string },
-) => request<{ message: string }>("PUT", `/payroll/requests/${id}`, { body });
+) => {
+  const { data } = await api.put(`/payroll/requests/${id}`, body);
+  return data as MessageResponse;
+};
