@@ -154,7 +154,6 @@ export const Departments: React.FC = () => {
 
   return (
     <div className="departments-container">
-      {/* Header */}
       <div className="departments-header">
         <div>
           <h2>🏢 Quản lý Phòng ban & Cơ cấu Tổ chức</h2>
@@ -236,7 +235,6 @@ export const Departments: React.FC = () => {
 
           {activeDepartment ? (
             <div className="dept-detail-panel">
-              {/* Header chi tiết phòng ban */}
               <div className="dept-detail-header">
                 <div className="dept-detail-title">
                   <div className="dept-big-icon">🏢</div>

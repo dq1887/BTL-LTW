@@ -28,12 +28,11 @@ interface EditAttendanceState {
   employeeName: string;
   workDate: string;
   checkInTime: string;
-  checkOutDate: string; // ngày tan ca (khác workDate nếu làm qua đêm)
-  checkOutTime: string; // "" = chưa tan ca
+  checkOutDate: string;
+  checkOutTime: string;
   status: string;
 }
 
-// Khai báo VITE_API_URL trong file .env (localhost chỉ dùng khi phát triển)
 const API_URL: string =
   (import.meta as any).env?.VITE_API_URL || "http://localhost:5000";
 const ATTENDANCE_URL = `${API_URL.replace(/\/+$/, "")}/api/attendances`;
@@ -72,7 +71,6 @@ const formatTimeVN = (dateInput?: string | Date) => {
   });
 };
 
-// Ghép ngày + giờ Việt Nam (UTC+7) thành mốc thời gian
 const toTimestampVN = (date: string, time: string) =>
   new Date(`${date}T${time}:00+07:00`).getTime();
 
@@ -127,7 +125,6 @@ const pageButtonStyle = (isActive = false): CSSProperties => ({
   cursor: "pointer",
 });
 
-// Hai ô chọn giờ / phút. Giá trị "" hiển thị là "--", không giả thành 0h00
 function TimeSelect({
   label,
   value,
@@ -199,7 +196,6 @@ export default function AttendancePage() {
     undefined,
   );
 
-  // Chỉ dùng để ẩn/hiện giao diện. Quyền thật phải được kiểm tra ở backend.
   const currentUser = (() => {
     try {
       return JSON.parse(localStorage.getItem("user") || "{}");
@@ -210,14 +206,12 @@ export default function AttendancePage() {
   const isAdminHR = currentUser?.role === "admin_hr";
   const isManagerOrAdmin = isAdminHR || currentUser?.role === "manager";
 
-  // Hủy hẹn giờ cũ trước khi hiện thông báo mới
   const showMessage = (text: string) => {
     clearTimeout(messageTimer.current);
     setMessage(text);
     messageTimer.current = setTimeout(() => setMessage(""), MESSAGE_DURATION);
   };
 
-  // Gọi API chung: gắn token và xử lý lỗi xác thực / phân quyền
   const apiRequest = async (
     url: string,
     options: RequestInit,
@@ -323,7 +317,6 @@ export default function AttendancePage() {
   const updateEditing = (changes: Partial<EditAttendanceState>) =>
     setEditingRecord((prev) => (prev ? { ...prev, ...changes } : prev));
 
-  // Đổi ngày làm việc thì dời ngày tan ca theo, giữ nguyên ca qua đêm
   const handleWorkDateChange = (value: string) => {
     if (!editingRecord) return;
     const workDate = normalizeDateInput4Year(value);
@@ -416,7 +409,6 @@ export default function AttendancePage() {
     }
   };
 
-  // Ô giờ trong bảng: luôn hiển thị theo giờ Việt Nam
   const renderTime = (value: string | undefined, workDate: string) => {
     const time = formatTimeVN(value);
     if (!time) return <span style={mutedStyle}>--:--</span>;
@@ -543,7 +535,6 @@ export default function AttendancePage() {
         <div
           role="status"
           style={{
-            // Nổi trên cửa sổ sửa để lỗi nhập liệu không bị che
             position: "fixed",
             top: "16px",
             right: "16px",
