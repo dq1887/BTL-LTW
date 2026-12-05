@@ -19,6 +19,24 @@ const buildShiftDateTime = (workDate, timeStr) => {
   return new Date(`${workDate}T${hours}:${minutes}:00.000+07:00`);
 };
 
+const combineDateAndTimeVN = (workDate, timeStr) => {
+  const [hours, minutes] = String(timeStr || "00:00")
+    .split(":")
+    .map((n) => String(Number(n) || 0).padStart(2, "0"));
+  return new Date(`${workDate}T${hours}:${minutes}:00.000+07:00`);
+};
+
+const extractTimeVN = (dateInput) => {
+  if (!dateInput) return "";
+  const d = new Date(dateInput);
+  if (isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: VN_TIMEZONE,
+  });
+};
+
 const findApprovedLeaveForDate = async (employeeId, workDate) => {
   if (!employeeId || !workDate) return null;
   return LeaveRequest.findOne({
@@ -452,6 +470,206 @@ exports.getDashboardStats = catchAsync(async (req, res, next) => {
         absentCount,
       },
     },
+  });
+});
+
+exports.updateAttendance = catchAsync(async (req, res, next) => {
+  const currentUserId = req.user?._id;
+  const userRole = req.user?.role;
+
+  if (!currentUserId) {
+    return next(
+      new AppError("Vui lòng đăng nhập để chỉnh sửa chấm công!", 401),
+    );
+  }
+
+  if (userRole !== "admin_hr") {
+    return next(
+      new AppError(
+        "Chỉ quyền Admin HR mới được phép chỉnh sửa ca chấm công!",
+        403,
+      ),
+    );
+  }
+
+  const attendance = await Attendance.findById(req.params.id);
+  if (!attendance) {
+    return next(new AppError("Không tìm thấy bản ghi chấm công!", 404));
+  }
+
+  const isPrivileged = userRole === "admin_hr" || userRole === "manager";
+  if (
+    !isPrivileged &&
+    String(attendance.employeeId) !== String(currentUserId)
+  ) {
+    return next(
+      new AppError("Bạn không có quyền chỉnh sửa bản ghi chấm công này!", 403),
+    );
+  }
+
+  const {
+    workDate,
+    checkInTime,
+    checkOutTime,
+    minutesWorked: customMinutesWorked,
+    status,
+  } = req.body;
+
+  const nextWorkDate =
+    typeof workDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(workDate.trim())
+      ? workDate.trim()
+      : attendance.workDate;
+
+  let nextCheckIn = attendance.checkInAt
+    ? new Date(attendance.checkInAt)
+    : null;
+  let nextCheckOut = attendance.checkOutAt
+    ? new Date(attendance.checkOutAt)
+    : null;
+
+  if (typeof checkInTime === "string" && checkInTime.trim()) {
+    nextCheckIn = combineDateAndTimeVN(nextWorkDate, checkInTime.trim());
+  }
+
+  if (typeof checkOutTime === "string" && checkOutTime.trim()) {
+    nextCheckOut = combineDateAndTimeVN(nextWorkDate, checkOutTime.trim());
+    if (nextCheckIn && nextCheckOut < nextCheckIn) {
+      nextCheckOut.setDate(nextCheckOut.getDate() + 1);
+    }
+  } else if (
+    customMinutesWorked !== undefined &&
+    customMinutesWorked !== null &&
+    customMinutesWorked !== ""
+  ) {
+    const targetMins = Math.max(
+      0,
+      Math.round(Number(customMinutesWorked) || 0),
+    );
+    if (!nextCheckIn) {
+      nextCheckIn = combineDateAndTimeVN(
+        nextWorkDate,
+        extractTimeVN(attendance.checkInAt) || "08:00",
+      );
+    }
+    nextCheckOut = new Date(nextCheckIn.getTime() + targetMins * 60000);
+  }
+
+  const oldWorkDate = attendance.workDate;
+  attendance.workDate = nextWorkDate;
+  attendance.checkInAt = nextCheckIn;
+  attendance.checkOutAt = nextCheckOut;
+
+  if (nextCheckIn && nextCheckOut) {
+    const schedule = await Schedule.findOne({
+      employeeId: attendance.employeeId,
+      workDate: nextWorkDate,
+      status: "published",
+    }).populate("shiftId");
+
+    const shiftStart = schedule?.shiftId?.startTime || null;
+    const shiftEnd = schedule?.shiftId?.endTime || null;
+
+    const otherToday = await Attendance.find({
+      employeeId: attendance.employeeId,
+      workDate: nextWorkDate,
+      _id: { $ne: attendance._id },
+      checkOutAt: { $ne: null },
+    });
+    const existingWorkCreditToday = otherToday.reduce(
+      (sum, item) => sum + (item.workCredit || 0),
+      0,
+    );
+
+    const metrics = calculateAttendanceMetrics(
+      nextCheckIn,
+      nextCheckOut,
+      nextWorkDate,
+      shiftStart,
+      shiftEnd,
+      existingWorkCreditToday,
+    );
+
+    if (
+      customMinutesWorked !== undefined &&
+      customMinutesWorked !== null &&
+      customMinutesWorked !== "" &&
+      !(typeof checkOutTime === "string" && checkOutTime.trim())
+    ) {
+      const manualMins = Math.max(
+        0,
+        Math.round(Number(customMinutesWorked) || 0),
+      );
+      attendance.minutesWorked = manualMins;
+      attendance.standardMinutes =
+        shiftStart && shiftEnd
+          ? Math.min(manualMins, metrics.standardMinutes)
+          : 0;
+      attendance.overtimeMinutes = Math.max(
+        0,
+        manualMins - attendance.standardMinutes,
+      );
+    } else {
+      attendance.minutesWorked = metrics.totalMinutes;
+      attendance.standardMinutes = metrics.standardMinutes;
+      attendance.overtimeMinutes = metrics.overtimeMinutes;
+    }
+
+    attendance.hasPublishedSchedule = metrics.hasPublishedSchedule;
+    attendance.workCredit = metrics.workCredit;
+    attendance.overtimeCredit = metrics.overtimeCredit;
+  } else {
+    attendance.minutesWorked =
+      customMinutesWorked !== undefined && customMinutesWorked !== ""
+        ? Math.max(0, Math.round(Number(customMinutesWorked) || 0))
+        : 0;
+    attendance.standardMinutes = 0;
+    attendance.overtimeMinutes = 0;
+    attendance.workCredit = 0;
+    attendance.overtimeCredit = 0;
+  }
+
+  if (status && ["present", "late", "absent"].includes(status)) {
+    attendance.status = status;
+  } else {
+    attendance.status = attendance.minutesWorked === 0 ? "absent" : "present";
+  }
+
+  await attendance.save();
+
+  refreshPayroll(attendance.employeeId, oldWorkDate);
+  if (nextWorkDate !== oldWorkDate) {
+    refreshPayroll(attendance.employeeId, nextWorkDate);
+  }
+
+  const populated = await Attendance.findById(attendance._id)
+    .populate("employeeId", "fullName employeeCode position email role")
+    .lean();
+
+  res.status(200).json({
+    success: true,
+    message: "Đã cập nhật ca chấm công thành công!",
+    data: populated,
+  });
+});
+
+exports.deleteAttendance = catchAsync(async (req, res, next) => {
+  const userRole = req.user?.role;
+  if (userRole !== "admin_hr") {
+    return next(
+      new AppError("Chỉ quyền Admin HR mới được phép xóa ca chấm công!", 403),
+    );
+  }
+
+  const attendance = await Attendance.findByIdAndDelete(req.params.id);
+  if (!attendance) {
+    return next(new AppError("Không tìm thấy ca chấm công cần xóa!", 404));
+  }
+
+  refreshPayroll(attendance.employeeId, attendance.workDate);
+
+  res.status(200).json({
+    success: true,
+    message: "Đã xóa ca chấm công thành công!",
   });
 });
 

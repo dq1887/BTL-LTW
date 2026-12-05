@@ -7,6 +7,8 @@ const {
   checkOut,
   getAttendances,
   getDashboardStats,
+  updateAttendance,
+  deleteAttendance,
   resetAllAttendancesAPI,
 } = require("../controllers/attendanceController");
 
@@ -17,5 +19,7 @@ router.post("/check-out", protect, checkOut);
 router.post("/:id/check-out", protect, checkOut);
 router.get("/", protect, getAttendances);
 router.get("/dashboard-stats", protect, getDashboardStats);
+router.patch("/:id", protect, updateAttendance);
+router.delete("/:id", protect, deleteAttendance);
 
 module.exports = router;

@@ -29,42 +29,45 @@ Hệ thống được thiết kế hướng tới trải nghiệm người dùng
 
 Hệ thống tích hợp chặt chẽ 7 phân hệ cốt lõi với luồng dữ liệu liên thông hoàn chỉnh:
 
-1. **Xác thực & Phân quyền (Authentication & RBAC):**
-   - Đăng nhập bảo mật qua JWT (JSON Web Token), hỗ trợ đối chiếu mật khẩu băm `bcrypt` và tài khoản thử nghiệm nhanh 1-click.
-   - Phân quyền 3 cấp độ: **Quản trị viên Nhân sự (Admin HR)**, **Trưởng phòng / Quản lý (Manager)** và **Nhân viên (Employee)**.
-   - Bảo vệ route nghiêm ngặt (`ProtectedRoute`), menu điều hướng theo quyền hạn, modal xác nhận đăng xuất chuyên nghiệp dùng React Portal.
+1.  **Xác thực & Phân quyền (Authentication & RBAC):**
+    - Đăng nhập bảo mật qua JWT (JSON Web Token), hỗ trợ đối chiếu mật khẩu băm `bcrypt` và tài khoản thử nghiệm nhanh 1-click.
+    - Phân quyền 3 cấp độ: **Quản trị viên Nhân sự (Admin HR)**, **Trưởng phòng / Quản lý (Manager)** và **Nhân viên (Employee)**.
+    - Bảo vệ route nghiêm ngặt (`ProtectedRoute`), menu điều hướng theo quyền hạn, modal xác nhận đăng xuất chuyên nghiệp dùng React Portal.
 
-2. **Quản lý Nhân sự & Hồ sơ (Employees Management):**
-   - Danh sách nhân sự trực quan: Mã NV, Họ tên, Chức vụ, Email/SĐT, Phòng ban, Trạng thái hoạt động.
-   - Tìm kiếm thời gian thực (Live Search) theo tên/mã/chức vụ; lọc nâng cao theo Phòng ban và Trạng thái.
-   - Thêm mới nhân sự, chỉnh sửa thông tin, điều chuyển phòng ban linh hoạt với xác thực dữ liệu chặt chẽ.
-   - Cơ chế **Xóa mềm (Soft Delete)**: Chuyển nhân viên sang `inactive` để giữ toàn vẹn lịch sử lương/chấm công; hỗ trợ khôi phục kích hoạt lại tài khoản.
+2.  **Quản lý Nhân sự & Hồ sơ (Employees Management):**
+    - Danh sách nhân sự trực quan: Mã NV, Họ tên, Chức vụ, Email/SĐT, Phòng ban, Trạng thái hoạt động.
+    - Tìm kiếm thời gian thực (Live Search) theo tên/mã/chức vụ; lọc nâng cao theo Phòng ban và Trạng thái.
+    - Thêm mới nhân sự, chỉnh sửa thông tin, điều chuyển phòng ban linh hoạt với xác thực dữ liệu chặt chẽ.
+    - Cơ chế **Xóa mềm (Soft Delete)**: Chuyển nhân viên sang `inactive` để giữ toàn vẹn lịch sử lương/chấm công; hỗ trợ khôi phục kích hoạt lại tài khoản.
 
-3. **Quản lý Phòng ban & Cơ cấu tổ chức (Departments):**
-   - Bố cục Master-Detail trực quan: Danh sách phòng ban bên trái và chi tiết thành viên bên phải.
-   - Thống kê tự động quân số thực tế của từng phòng ban (chỉ tính nhân viên `active`).
-   - Tạo mới, chỉnh sửa thông tin phòng ban, chặn xóa phòng ban nếu còn nhân sự trực thuộc.
+3.  **Quản lý Phòng ban & Cơ cấu tổ chức (Departments):**
+    - Bố cục Master-Detail trực quan: Danh sách phòng ban bên trái và chi tiết thành viên bên phải.
+    - Thống kê tự động quân số thực tế của từng phòng ban (chỉ tính nhân viên `active`).
+    - Tạo mới, chỉnh sửa thông tin phòng ban, chặn xóa phòng ban nếu còn nhân sự trực thuộc.
 
 4.  **Quản lý Ca & Lịch phân ca (Shifts & Schedules):**
     - Thiết lập danh mục ca làm việc: Ca sáng, ca chiều, ca hành chính (tên ca, giờ bắt đầu, giờ kết thúc).
     - Bảng phân ca làm việc chi tiết theo từng ngày/tuần cho từng nhân viên (`WorkSchedule`).
     - Điều hướng lịch trực quan theo tuần (Thứ Hai đến Chủ Nhật) và công cụ phân ca nhanh.
+
 5.  **Quản lý Chấm công & Điểm danh (Attendance):**
+
 - Nhân viên điểm danh Check-in / Check-out theo thời gian thực (hỗ trợ tối đa 2 lượt/ngày).
 - Tự động đối chiếu lịch phân ca đã công bố (`published`) để phân tách chính xác **Thời gian chuẩn** (làm trong khung giờ ca) và **Tăng ca** (làm ngoài khung giờ ca), tự động đồng bộ sang Bảng lương.
 - Không cho phép Check-in / Check-out khi đã có đơn xin nghỉ phép trong ngày hôm đó.
+- Cho phép chỉnh sửa và xoá chấm công với role `admin_hr`.
 - Thống kê tổng quan tình hình và tỷ lệ đi làm ngay trên trang Dashboard.
 
-6. **Quản lý Nghỉ phép (Leave Requests):**
-   - Đa dạng loại nghỉ phép: Nghỉ phép năm (có lương), nghỉ ốm, việc riêng, thai sản.
-   - Tra cứu tự động ngày có ca làm việc thực tế trong khoảng xin nghỉ trước khi nộp đơn.
-   - Luồng xét duyệt thông minh: Trưởng phòng duyệt đơn cho nhân viên thuộc phòng mình; Admin HR quản lý toàn công ty; chặn tự duyệt đơn của chính mình.
-   - Bảo toàn lịch sử: Chỉ cho phép hủy/xóa các đơn đang chờ duyệt (`pending`).
+6.  **Quản lý Nghỉ phép (Leave Requests):**
+    - Đa dạng loại nghỉ phép: Nghỉ phép năm (có lương), nghỉ ốm, việc riêng, thai sản.
+    - Tra cứu tự động ngày có ca làm việc thực tế trong khoảng xin nghỉ trước khi nộp đơn.
+    - Luồng xét duyệt thông minh: Trưởng phòng duyệt đơn cho nhân viên thuộc phòng mình; Admin HR quản lý toàn công ty; chặn tự duyệt đơn của chính mình.
+    - Bảo toàn lịch sử: Chỉ cho phép hủy/xóa các đơn đang chờ duyệt (`pending`).
 
-7. **Bảng lương & Chế độ đãi ngộ (Payroll):**
-   - Tự động tổng hợp dữ liệu công chuẩn, số giờ làm thực tế, ngày nghỉ phép hưởng lương.
-   - Tính toán lương cơ bản, phụ cấp, các khoản khấu trừ và lương thực nhận (Net Salary).
-   - Xuất phiếu lương minh bạch cho từng nhân viên.
+7.  **Bảng lương & Chế độ đãi ngộ (Payroll):**
+    - Tự động tổng hợp dữ liệu công chuẩn, số giờ làm thực tế, ngày nghỉ phép hưởng lương.
+    - Tính toán lương cơ bản, phụ cấp, các khoản khấu trừ và lương thực nhận (Net Salary).
+    - Xuất phiếu lương minh bạch cho từng nhân viên.
 
 ---
 
@@ -75,9 +78,9 @@ Hệ thống tích hợp chặt chẽ 7 phân hệ cốt lõi với luồng dữ
 - **Core:** React 19, TypeScript, Vite
 - **Routing:** React Router DOM v7
 - **Giao diện & Trải nghiệm (UI/UX):**
-  - Hệ thống CSS3 tùy biến hiện đại, đáp ứng chuẩn Responsive.
-  - Hỗ trợ toàn diện **Dark Mode / Light Mode** lưu trữ qua `localStorage` và đồng bộ tức thì.
-  - Bộ component tùy biến độc quyền: `CustomSelect` (Dropdown tùy biến cao cấp thay thế thẻ select gốc của OS), `LogoutModal` (React Portal), SVG Icons bộ riêng.
+- Hệ thống CSS3 tùy biến hiện đại, đáp ứng chuẩn Responsive.
+- Hỗ trợ toàn diện **Dark Mode / Light Mode** lưu trữ qua `localStorage` và đồng bộ tức thì.
+- Bộ component tùy biến độc quyền: `CustomSelect` (Dropdown tùy biến cao cấp thay thế thẻ select gốc của OS), `LogoutModal` (React Portal), SVG Icons bộ riêng.
 - **Quản lý phiên:** LocalStorage & Auth Service đính kèm Authorization Header Bearer Token.
 
 ### **Backend (Server-side)**
@@ -143,54 +146,54 @@ BTL-LTW/
 
 ### **Bước 1: Cài đặt Backend**
 
-1. Mở cửa sổ dòng lệnh tại thư mục gốc và di chuyển vào `backend`:
+1.  Mở cửa sổ dòng lệnh tại thư mục gốc và di chuyển vào `backend`:
 
-   ```bash
-   cd backend
-   ```
+    ```bash
+    cd backend
+    ```
 
-2. Cài đặt các gói phụ thuộc:
+2.  Cài đặt các gói phụ thuộc:
 
-   ```bash
-   npm install
-   ```
+    ```bash
+    npm install
+    ```
 
-3. Cấu hình file biến môi trường `.env` tại thư mục `backend/`:
+3.  Cấu hình file biến môi trường `.env` tại thư mục `backend/`:
 
-   ```env
-   PORT=5000
-   MONGO_URI=mongodb+srv://employee_management:emp123@hrm-database.87l2z1y.mongodb.net/EmployeeManagement?retryWrites=true&w=majority
-   JWT_SECRET=HRM_SECRET_KEY_2026_SUPER_SECURE
-   JWT_EXPIRES_IN=1
-   ```
+    ```env
+    PORT=5000
+    MONGO_URI=mongodb+srv://employee_management:emp123@hrm-database.87l2z1y.mongodb.net/EmployeeManagement?retryWrites=true&w=majority
+    JWT_SECRET=HRM_SECRET_KEY_2026_SUPER_SECURE
+    JWT_EXPIRES_IN=1
+    ```
 
-4. Khởi chạy máy chủ Backend:
-   ```bash
-   npm run dev
-   ```
-   > Máy chủ chạy tại: `http://localhost:5000`
+4.  Khởi chạy máy chủ Backend:
+    ```bash
+    npm run dev
+    ```
+    > Máy chủ chạy tại: `http://localhost:5000`
 
 ---
 
 ### **Bước 2: Cài đặt Frontend**
 
-1. Mở một cửa sổ dòng lệnh mới và di chuyển vào thư mục `frontend`:
+1.  Mở một cửa sổ dòng lệnh mới và di chuyển vào thư mục `frontend`:
 
-   ```bash
-   cd frontend
-   ```
+    ```bash
+    cd frontend
+    ```
 
-2. Cài đặt các gói phụ thuộc:
+2.  Cài đặt các gói phụ thuộc:
 
-   ```bash
-   npm install
-   ```
+    ```bash
+    npm install
+    ```
 
-3. Khởi chạy môi trường phát triển:
-   ```bash
-   npm run dev
-   ```
-   > Ứng dụng chạy tại: `http://localhost:5173` (hoặc cổng hiển thị trên terminal)
+3.  Khởi chạy môi trường phát triển:
+    ```bash
+    npm run dev
+    ```
+    > Ứng dụng chạy tại: `http://localhost:5173` (hoặc cổng hiển thị trên terminal)
 
 ---
 
@@ -273,7 +276,7 @@ Tất cả các endpoint (ngoại trừ login) đều yêu cầu đính kèm Hea
 
 - **Toàn vẹn dữ liệu (Data Integrity):** Áp dụng xóa mềm (`soft-delete`) cho nhân sự để bảo vệ tính nhất quán của bảng lương và lịch sử chấm công quá khứ.
 - **Tối ưu UI/UX hiện đại:**
-  - Toàn bộ dropdown select sử dụng React Component riêng, khắc phục hoàn toàn nhược điểm thẻ `<select>` nguyên bản của hệ điều hành.
-  - Hộp thoại xác nhận đăng xuất được gắn ra `document.body` qua **React Portal**, đảm bảo căn giữa màn hình tuyệt đối và loại bỏ lỗi đè lớp giao diện.
+- Toàn bộ dropdown select sử dụng React Component riêng, khắc phục hoàn toàn nhược điểm thẻ `<select>` nguyên bản của hệ điều hành.
+- Hộp thoại xác nhận đăng xuất được gắn ra `document.body` qua **React Portal**, đảm bảo căn giữa màn hình tuyệt đối và loại bỏ lỗi đè lớp giao diện.
 - **Hiệu năng & Tương thích:** Tích hợp bộ chuyển đổi giao diện **Dark / Light Theme** mượt mà, lưu trạng thái người dùng trong `localStorage`.
 - **Clean Architecture:** Phân tách rõ ràng giữa Service Layer, State Management, Custom Hook và Presentation Component.
