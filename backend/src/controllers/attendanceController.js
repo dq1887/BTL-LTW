@@ -121,6 +121,45 @@ const calculateAttendanceMetrics = (
   };
 };
 
+// So sánh theo phút vì giao diện chỉ nhập và hiển thị đến phút
+const toMinute = (dateInput) =>
+  Math.floor(new Date(dateInput).getTime() / 60000);
+
+// Tìm ca khác của cùng nhân viên bị trùng thời gian.
+// outTime = null nghĩa là ca chưa Tan ca (chưa có điểm kết thúc).
+// Ca sau được phép bắt đầu đúng phút ca trước kết thúc.
+const findOverlappingShift = async (employeeId, inTime, outTime, excludeId) => {
+  const filter = { employeeId, checkInAt: { $ne: null } };
+  if (excludeId) filter._id = { $ne: excludeId };
+  const others = await Attendance.find(filter).lean();
+
+  const start = toMinute(inTime);
+  const end = outTime ? toMinute(outTime) : Infinity;
+
+  return others.find((other) => {
+    const otherStart = toMinute(other.checkInAt);
+    const otherEnd = other.checkOutAt ? toMinute(other.checkOutAt) : Infinity;
+    return start < otherEnd && otherStart < end;
+  });
+};
+
+const overlapError = (shift) => {
+  const format = (d) =>
+    new Date(d).toLocaleString("vi-VN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      timeZone: VN_TIMEZONE,
+    });
+  const end = shift.checkOutAt ? format(shift.checkOutAt) : "chưa Tan ca";
+  return new AppError(
+    `Trùng giờ với ca khác của nhân viên này (${format(shift.checkInAt)} → ${end})!`,
+    409,
+  );
+};
+
 const refreshPayroll = (employeeId, workDate) => {
   const month = String(workDate || "").slice(0, 7);
   if (!employeeId || !/^\d{4}-\d{2}$/.test(month)) return;
@@ -182,6 +221,10 @@ exports.checkIn = catchAsync(async (req, res, next) => {
     );
   }
 
+  const now = new Date();
+  const overlapping = await findOverlappingShift(employeeId, now, null);
+  if (overlapping) return next(overlapError(overlapping));
+
   let resolvedScheduleId = scheduleId || null;
   let hasPublishedSchedule = false;
   if (!resolvedScheduleId) {
@@ -200,7 +243,7 @@ exports.checkIn = catchAsync(async (req, res, next) => {
     employeeId,
     scheduleId: resolvedScheduleId,
     workDate: targetDate,
-    checkInAt: new Date(),
+    checkInAt: now,
     hasPublishedSchedule,
     status: "present",
   });
@@ -275,6 +318,13 @@ exports.checkOut = catchAsync(async (req, res, next) => {
   }
 
   const checkOutTime = new Date();
+  const overlapping = await findOverlappingShift(
+    attendance.employeeId,
+    attendance.checkInAt,
+    checkOutTime,
+    attendance._id,
+  );
+  if (overlapping) return next(overlapError(overlapping));
   attendance.checkOutAt = checkOutTime;
 
   const schedule = await Schedule.findOne({
@@ -558,6 +608,17 @@ exports.updateAttendance = catchAsync(async (req, res, next) => {
   } else if (checkOutTime === "") {
     // Admin HR chọn "--": xóa giờ ra, ca trở lại trạng thái chưa Tan ca
     nextCheckOut = null;
+  }
+
+  // Chặn trước khi lưu: không cho hai ca của một nhân viên chồng giờ nhau
+  if (nextCheckIn) {
+    const overlapping = await findOverlappingShift(
+      attendance.employeeId,
+      nextCheckIn,
+      nextCheckOut,
+      attendance._id,
+    );
+    if (overlapping) return next(overlapError(overlapping));
   }
 
   const oldWorkDate = attendance.workDate;
