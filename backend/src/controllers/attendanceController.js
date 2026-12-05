@@ -52,25 +52,11 @@ const findApprovedLeaveForDate = async (employeeId, workDate) => {
   }).lean();
 };
 
-const clampToWorkDate = (inTime, outTime, workDate) => {
-  const dayStart = new Date(`${workDate}T00:00:00.000+07:00`).getTime();
-  const dayEnd = new Date(`${workDate}T23:59:59.999+07:00`).getTime();
-
-  const rawStart = new Date(inTime).getTime();
-  const rawEnd = new Date(outTime).getTime();
-
-  const clampedStart = Math.max(rawStart, dayStart);
-  const clampedEnd = Math.min(rawEnd, dayEnd);
-
-  if (clampedEnd <= clampedStart) {
-    return { startMs: clampedStart, endMs: clampedStart, minutes: 0 };
-  }
-
-  return {
-    startMs: clampedStart,
-    endMs: clampedEnd,
-    minutes: Math.round((clampedEnd - clampedStart) / 60000),
-  };
+// Tính trọn thời gian từ lúc vào đến lúc ra, kể cả khi đã qua ngày khác
+const getWorkedRange = (inTime, outTime) => {
+  const startMs = new Date(inTime).getTime();
+  const endMs = Math.max(startMs, new Date(outTime).getTime());
+  return { startMs, endMs, minutes: Math.round((endMs - startMs) / 60000) };
 };
 
 const calculateAttendanceMetrics = (
@@ -86,7 +72,7 @@ const calculateAttendanceMetrics = (
     startMs,
     endMs,
     minutes: totalMinutes,
-  } = clampToWorkDate(inTime, outTime, workDate);
+  } = getWorkedRange(inTime, outTime);
 
   const hasPublishedSchedule = Boolean(shiftStartStr && shiftEndStr);
   let standardMinutes = 0;
@@ -510,6 +496,7 @@ exports.updateAttendance = catchAsync(async (req, res, next) => {
   const {
     workDate,
     checkInTime,
+    checkOutDate,
     checkOutTime,
     minutesWorked: customMinutesWorked,
     status,
@@ -531,10 +518,26 @@ exports.updateAttendance = catchAsync(async (req, res, next) => {
     nextCheckIn = combineDateAndTimeVN(nextWorkDate, checkInTime.trim());
   }
 
-  if (typeof checkOutTime === "string" && checkOutTime.trim()) {
-    nextCheckOut = combineDateAndTimeVN(nextWorkDate, checkOutTime.trim());
-    if (nextCheckIn && nextCheckOut < nextCheckIn) {
+  const hasCheckOutTime =
+    typeof checkOutTime === "string" && Boolean(checkOutTime.trim());
+  const hasCheckOutDate =
+    typeof checkOutDate === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(checkOutDate.trim());
+
+  if (hasCheckOutTime) {
+    nextCheckOut = combineDateAndTimeVN(
+      hasCheckOutDate ? checkOutDate.trim() : nextWorkDate,
+      checkOutTime.trim(),
+    );
+    // Không gửi ngày ra: giờ ra nhỏ hơn giờ vào được hiểu là ngày hôm sau
+    if (!hasCheckOutDate && nextCheckIn && nextCheckOut < nextCheckIn) {
       nextCheckOut.setDate(nextCheckOut.getDate() + 1);
+    }
+    if (
+      isNaN(nextCheckOut.getTime()) ||
+      (nextCheckIn && nextCheckOut <= nextCheckIn)
+    ) {
+      return next(new AppError("Thời điểm ra phải sau thời điểm vào!", 400));
     }
   } else if (
     customMinutesWorked !== undefined &&
@@ -552,6 +555,9 @@ exports.updateAttendance = catchAsync(async (req, res, next) => {
       );
     }
     nextCheckOut = new Date(nextCheckIn.getTime() + targetMins * 60000);
+  } else if (checkOutTime === "") {
+    // Admin HR chọn "--": xóa giờ ra, ca trở lại trạng thái chưa Tan ca
+    nextCheckOut = null;
   }
 
   const oldWorkDate = attendance.workDate;
@@ -593,7 +599,7 @@ exports.updateAttendance = catchAsync(async (req, res, next) => {
       customMinutesWorked !== undefined &&
       customMinutesWorked !== null &&
       customMinutesWorked !== "" &&
-      !(typeof checkOutTime === "string" && checkOutTime.trim())
+      !hasCheckOutTime
     ) {
       const manualMins = Math.max(
         0,
@@ -674,6 +680,12 @@ exports.deleteAttendance = catchAsync(async (req, res, next) => {
 });
 
 exports.resetAllAttendancesAPI = catchAsync(async (req, res, next) => {
+  if (req.user?.role !== "admin_hr") {
+    return next(
+      new AppError("Chỉ quyền Admin HR mới được phép reset chấm công!", 403),
+    );
+  }
+
   await Attendance.deleteMany({});
   res.status(200).json({
     success: true,
