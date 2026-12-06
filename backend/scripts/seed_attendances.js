@@ -5,103 +5,64 @@ const mongoose = require("mongoose");
 const Employee = require("../src/models/Employee");
 const Attendance = require("../src/models/Attendance");
 
+const SAMPLE_DATES = [
+  "2026-11-02",
+  "2026-11-03",
+  "2026-11-04",
+  "2026-11-05",
+  "2026-11-06",
+];
+
+const FULL_DAY = { in: "08:00", out: "17:00", minutes: 480, credit: 1 };
+const HALF_DAY = { in: "08:00", out: "12:00", minutes: 240, credit: 0.5 };
+const LATE_START = { in: "08:30", out: "17:30", minutes: 480, credit: 1 };
+const EARLY_END = { in: "08:00", out: "15:30", minutes: 390, credit: 1 };
+
+const toDateVN = (date, time) => new Date(`${date}T${time}:00+07:00`);
+
+const buildRecord = (employeeId, workDate, pattern) => {
+  if (pattern === 0) return { employeeId, workDate, status: "absent" };
+
+  const shift = [HALF_DAY, LATE_START, EARLY_END][pattern - 1] || FULL_DAY;
+
+  return {
+    employeeId,
+    workDate,
+    checkInAt: toDateVN(workDate, shift.in),
+    checkOutAt: toDateVN(workDate, shift.out),
+    minutesWorked: shift.minutes,
+    standardMinutes: shift.minutes,
+    workCredit: shift.credit,
+  };
+};
+
 const seedAttendanceData = async () => {
   try {
     await mongoose.connect(process.env.MONGO_URI);
     console.log(">>> Đã kết nối MongoDB thành công!");
 
-    const employees = await Employee.find({});
-    console.log(`>>> Tìm thấy ${employees.length} nhân viên trong hệ thống.`);
-
+    const employees = await Employee.find({}, "_id").lean();
     if (employees.length === 0) {
-      console.log(
-        ">>> Chưa có nhân viên nào! Hãy chạy seed_50_employees trước.",
+      throw new Error(
+        "Chưa có nhân viên nào! Hãy chạy seed_50_employees trước.",
       );
-      process.exit(1);
     }
 
-    await Attendance.deleteMany({});
-    console.log(">>> Đã làm sạch collection attendances cũ!");
-
-    const sampleDates = [
-      "2026-11-02",
-      "2026-11-03",
-      "2026-11-04",
-      "2026-11-05",
-      "2026-11-06",
-    ];
-
-    const attendanceRecords = [];
-
-    employees.forEach((emp, empIdx) => {
-      sampleDates.forEach((dateStr, dateIdx) => {
-        const pattern = (empIdx + dateIdx) % 10;
-
-        let checkInAt = null;
-        let checkOutAt = null;
-        let breakMinutes = 60;
-        let minutesWorked = 0;
-        let workCredit = 0;
-        let status = "present";
-
-        if (pattern === 0) {
-          status = "absent";
-          checkInAt = null;
-          checkOutAt = null;
-          minutesWorked = 0;
-          workCredit = 0;
-        } else if (pattern === 1) {
-          status = "present";
-          checkInAt = new Date(`${dateStr}T08:00:00.000Z`);
-          checkOutAt = new Date(`${dateStr}T12:00:00.000Z`);
-          breakMinutes = 0;
-          minutesWorked = 240;
-          workCredit = 0.5;
-        } else if (pattern === 2) {
-          status = "late";
-          checkInAt = new Date(`${dateStr}T08:30:00.000Z`);
-          checkOutAt = new Date(`${dateStr}T17:30:00.000Z`);
-          breakMinutes = 60;
-          minutesWorked = 480;
-          workCredit = 1;
-        } else if (pattern === 3) {
-          status = "present";
-          checkInAt = new Date(`${dateStr}T08:00:00.000Z`);
-          checkOutAt = new Date(`${dateStr}T15:30:00.000Z`);
-          breakMinutes = 60;
-          minutesWorked = 390;
-          workCredit = 1;
-        } else {
-          status = "present";
-          checkInAt = new Date(`${dateStr}T08:00:00.000Z`);
-          checkOutAt = new Date(`${dateStr}T17:00:00.000Z`);
-          breakMinutes = 60;
-          minutesWorked = 480;
-          workCredit = 1;
-        }
-
-        attendanceRecords.push({
-          employeeId: emp._id,
-          workDate: dateStr,
-          checkInAt,
-          checkOutAt,
-          breakMinutes,
-          minutesWorked,
-          workCredit,
-          status,
-        });
-      });
-    });
-
-    const insertedAttendances = await Attendance.insertMany(attendanceRecords);
-    console.log(
-      `>>> Đã nạp thành công ${insertedAttendances.length} bản ghi chấm công cho ${employees.length} nhân viên!`,
+    const records = employees.flatMap((emp, empIdx) =>
+      SAMPLE_DATES.map((date, dateIdx) =>
+        buildRecord(emp._id, date, (empIdx + dateIdx) % 10),
+      ),
     );
 
-    console.log(">>> HOÀN TẤT NẠP DỮ LIỆU CHẤM CÔNG!");
+    await Attendance.deleteMany({});
+    const inserted = await Attendance.insertMany(records);
+
+    console.log(
+      `>>> Đã nạp ${inserted.length} bản ghi chấm công cho ${employees.length} nhân viên!`,
+    );
     process.exit(0);
   } catch (error) {
-    console.error("Lỗi khi seed dữ liệu chấm công:", error);
+    console.error("Lỗi khi seed dữ liệu chấm công:", error.message);
     process.exit(1);
   }
 };
