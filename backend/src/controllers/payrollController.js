@@ -2,25 +2,24 @@ const Payroll = require("../models/Payroll");
 const SalaryRequest = require("../models/SalaryRequest");
 const AppError = require("../utils/appError");
 const catchAsync = require("../utils/catchAsync");
+const mongoose = require("mongoose");
 const {
   isPayrollManager,
   currentMonth,
   isMonthEnded,
   lastDayOfMonth,
   hasAttendance,
+  round1,
   round2,
   loadStats,
   loadPayrollRows,
   finalizeMonth,
   computeLeave,
 } = require("../utils/payrollHelper");
-
 exports.getPayrolls = catchAsync(async (req, res) => {
   const month = req.query.month || currentMonth();
   const canManage = await isPayrollManager(req);
-
   const data = await loadPayrollRows(month, canManage ? null : req.user._id);
-
   res.status(200).json({
     success: true,
     canManage,
@@ -31,7 +30,6 @@ exports.getPayrolls = catchAsync(async (req, res) => {
     data,
   });
 });
-
 exports.updatePayroll = catchAsync(async (req, res, next) => {
   const {
     employeeId,
@@ -42,11 +40,9 @@ exports.updatePayroll = catchAsync(async (req, res, next) => {
     adjustment,
     note,
   } = req.body;
-
   if (!employeeId || !/^\d{4}-\d{2}$/.test(month || "")) {
     return next(new AppError("Thiếu nhân viên hoặc tháng!", 400));
   }
-
   const [row] = await loadPayrollRows(month, employeeId);
   if (!row) {
     return next(
@@ -56,7 +52,7 @@ exports.updatePayroll = catchAsync(async (req, res, next) => {
       ),
     );
   }
-
+  
   const num = (field, value, allowNegative = false) => {
     if (value === undefined) return row[field];
     const n = Number(value);
@@ -65,24 +61,24 @@ exports.updatePayroll = catchAsync(async (req, res, next) => {
     }
     return n;
   };
-
   const newBase = num("baseSalary", baseSalary);
   const newRate = num("hourRate", hourRate);
   const newAllowance = num("allowance", allowance);
   const newAdjustment = num("adjustment", adjustment, true);
   const stat = (await loadStats(month, employeeId)).get(String(employeeId));
   const totalHours = round2((stat?.minutes || 0) / 60);
+  const totalCredit = round1(stat?.credit || 0);
   const hourBonus = Math.round(totalHours * newRate);
   const { leaveDays, leaveDeduction, totalLeaveDays } = await computeLeave(
     month,
     employeeId,
   );
-
   await Payroll.findOneAndUpdate(
     { employeeId, month },
     {
       $set: {
         totalHours,
+        totalCredit,
         baseSalary: newBase,
         hourRate: newRate,
         allowance: newAllowance,
@@ -101,9 +97,7 @@ exports.updatePayroll = catchAsync(async (req, res, next) => {
     },
     { upsert: true },
   );
-
   const [updated] = await loadPayrollRows(month, employeeId);
-
   res.status(200).json({
     success: true,
     message: "Đã lưu thay đổi vào cơ sở dữ liệu!",
@@ -113,7 +107,6 @@ exports.updatePayroll = catchAsync(async (req, res, next) => {
 
 exports.finalizePayroll = catchAsync(async (req, res, next) => {
   const month = req.body.month || currentMonth();
-
   if (!isMonthEnded(month)) {
     return next(
       new AppError(
@@ -122,7 +115,6 @@ exports.finalizePayroll = catchAsync(async (req, res, next) => {
       ),
     );
   }
-
   if (!(await hasAttendance(month))) {
     return next(
       new AppError(
@@ -131,7 +123,6 @@ exports.finalizePayroll = catchAsync(async (req, res, next) => {
       ),
     );
   }
-
   const result = await finalizeMonth(month, req.user._id);
 
   res.status(200).json({
@@ -164,32 +155,43 @@ exports.createRequest = catchAsync(async (req, res, next) => {
 exports.getRequests = catchAsync(async (req, res) => {
   const canManage = await isPayrollManager(req);
   const filter = canManage ? {} : { employeeId: req.user._id };
-
   const data = await SalaryRequest.find(filter)
     .populate("employeeId", "fullName employeeCode position")
     .sort({ createdAt: -1 });
-
   res.status(200).json({ success: true, canManage, count: data.length, data });
 });
-
+exports.deleteRequest = catchAsync(async (req, res, next) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return next(new AppError("ID yêu cầu không hợp lệ!", 400));
+  }
+  const request = await SalaryRequest.findById(req.params.id);
+  if (!request) return next(new AppError("Không tìm thấy yêu cầu!", 404));
+  if (String(request.employeeId) !== String(req.user._id)) {
+    return next(
+      new AppError("Bạn không được xóa yêu cầu của người khác!", 403),
+    );
+  }
+  if (request.status !== "pending") {
+    return next(new AppError("Chỉ hủy được yêu cầu đang chờ xử lý!", 400));
+  }
+  await request.deleteOne();
+  res.status(200).json({ success: true, message: "Đã hủy yêu cầu!" });
+});
 exports.handleRequest = catchAsync(async (req, res, next) => {
   const { status, reply } = req.body;
   if (!["resolved", "rejected"].includes(status)) {
     return next(new AppError("Trạng thái không hợp lệ!", 400));
   }
-
   const request = await SalaryRequest.findById(req.params.id);
   if (!request) return next(new AppError("Không tìm thấy yêu cầu!", 404));
   if (request.status !== "pending") {
     return next(new AppError("Yêu cầu này đã được xử lý!", 400));
   }
-
-  request.status = status;
+  request.status = status;  
   request.reply = reply || "";
   request.handledBy = req.user._id;
   request.handledAt = new Date();
   await request.save();
-
   res.status(200).json({
     success: true,
     message: "Đã xử lý yêu cầu!",
