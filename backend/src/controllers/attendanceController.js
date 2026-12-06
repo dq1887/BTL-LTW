@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Employee = require("../models/Employee");
 const Attendance = require("../models/Attendance");
 const Schedule = require("../models/Schedule");
@@ -8,22 +9,28 @@ const catchAsync = require("../utils/catchAsync");
 const { recalcPayroll } = require("../utils/payrollHelper");
 
 const VN_TIMEZONE = "Asia/Ho_Chi_Minh";
+const VN_OFFSET = "+07:00";
 
-const getTodayVN = () =>
-  new Date().toLocaleDateString("en-CA", { timeZone: VN_TIMEZONE });
+const MONTH_REGEX = /^\d{4}-\d{2}$/;
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+const isBlank = (v) => v === undefined || v === null || v === "";
+
+const getTodayVN = (date = new Date()) =>
+  date.toLocaleDateString("en-CA", { timeZone: VN_TIMEZONE });
 
 const buildShiftDateTime = (workDate, timeStr) => {
   const [hours, minutes] = String(timeStr || "08:00")
     .split(":")
     .map((n) => String(Number(n)).padStart(2, "0"));
-  return new Date(`${workDate}T${hours}:${minutes}:00.000+07:00`);
+  return new Date(`${workDate}T${hours}:${minutes}:00.000${VN_OFFSET}`);
 };
 
 const combineDateAndTimeVN = (workDate, timeStr) => {
   const [hours, minutes] = String(timeStr || "00:00")
     .split(":")
     .map((n) => String(Number(n) || 0).padStart(2, "0"));
-  return new Date(`${workDate}T${hours}:${minutes}:00.000+07:00`);
+  return new Date(`${workDate}T${hours}:${minutes}:00.000${VN_OFFSET}`);
 };
 
 const extractTimeVN = (dateInput) => {
@@ -35,6 +42,28 @@ const extractTimeVN = (dateInput) => {
     minute: "2-digit",
     timeZone: VN_TIMEZONE,
   });
+};
+
+const employeeLocks = new Map();
+
+const withEmployeeLock = async (employeeId, task) => {
+  const key = String(employeeId);
+  const previous = employeeLocks.get(key) || Promise.resolve();
+
+  let release;
+  const current = new Promise((resolve) => {
+    release = resolve;
+  });
+  const chain = previous.then(() => current);
+  employeeLocks.set(key, chain);
+
+  await previous;
+  try {
+    return await task();
+  } finally {
+    release();
+    if (employeeLocks.get(key) === chain) employeeLocks.delete(key);
+  }
 };
 
 const findApprovedLeaveForDate = async (employeeId, workDate) => {
@@ -140,7 +169,7 @@ const overlapError = (shift) => {
 
 const refreshPayroll = (employeeId, workDate) => {
   const month = String(workDate || "").slice(0, 7);
-  if (!employeeId || !/^\d{4}-\d{2}$/.test(month)) return;
+  if (!employeeId || !MONTH_REGEX.test(month)) return;
   recalcPayroll(employeeId, month).catch((err) =>
     console.error("Lỗi cập nhật lương:", err.message),
   );
@@ -154,79 +183,80 @@ exports.checkIn = catchAsync(async (req, res, next) => {
     );
   }
 
-  const { scheduleId, workDate } = req.body;
-  const targetDate = workDate || getTodayVN();
-  const approvedLeave = await findApprovedLeaveForDate(employeeId, targetDate);
-  if (approvedLeave) {
-    return next(
-      new AppError(
-        `Bạn đang có đơn nghỉ phép đã được duyệt vào ngày ${targetDate}, không thể chấm công Vào ca!`,
-        400,
-      ),
-    );
-  }
+  const { scheduleId } = req.body;
 
-  const activeShift = await Attendance.findOne({
+  const { attendance, todayCount } = await withEmployeeLock(
     employeeId,
-    checkInAt: { $ne: null },
-    checkOutAt: null,
-  }).sort({ checkInAt: -1 });
+    async () => {
+      const now = new Date();
+      const targetDate = getTodayVN(now);
 
-  if (activeShift) {
-    const shiftTimeStr = new Date(activeShift.checkInAt).toLocaleTimeString(
-      "vi-VN",
-      { hour: "2-digit", minute: "2-digit", timeZone: VN_TIMEZONE },
-    );
-    return next(
-      new AppError(
-        `Bạn vẫn còn ca làm việc (bắt đầu lúc ${shiftTimeStr} ngày ${activeShift.workDate}) chưa bấm Tan ca! Vui lòng bấm Tan ca trước khi vào ca mới.`,
-        400,
-      ),
-    );
-  }
+      const approvedLeave = await findApprovedLeaveForDate(
+        employeeId,
+        targetDate,
+      );
+      if (approvedLeave) {
+        throw new AppError(
+          `Bạn đang có đơn nghỉ phép đã được duyệt vào ngày ${targetDate}, không thể chấm công Vào ca!`,
+          400,
+        );
+      }
 
-  const todayCount = await Attendance.countDocuments({
-    employeeId,
-    workDate: targetDate,
-  });
+      const activeShift = await Attendance.findOne({
+        employeeId,
+        checkInAt: { $ne: null },
+        checkOutAt: null,
+      }).sort({ checkInAt: -1 });
 
-  if (todayCount >= 2) {
-    return next(
-      new AppError(
-        `Bạn đã chấm công đủ tối đa 2 lần trong ngày ${targetDate} rồi!`,
-        400,
-      ),
-    );
-  }
+      if (activeShift) {
+        const shiftTimeStr = new Date(activeShift.checkInAt).toLocaleTimeString(
+          "vi-VN",
+          { hour: "2-digit", minute: "2-digit", timeZone: VN_TIMEZONE },
+        );
+        throw new AppError(
+          `Bạn vẫn còn ca làm việc (bắt đầu lúc ${shiftTimeStr} ngày ${activeShift.workDate}) chưa bấm Tan ca! Vui lòng bấm Tan ca trước khi vào ca mới.`,
+          400,
+        );
+      }
 
-  const now = new Date();
-  const overlapping = await findOverlappingShift(employeeId, now, null);
-  if (overlapping) return next(overlapError(overlapping));
+      const count = await Attendance.countDocuments({
+        employeeId,
+        workDate: targetDate,
+      });
+      if (count >= 2) {
+        throw new AppError(
+          `Bạn đã chấm công đủ tối đa 2 lần trong ngày ${targetDate} rồi!`,
+          400,
+        );
+      }
 
-  let resolvedScheduleId = scheduleId || null;
-  let hasPublishedSchedule = false;
-  if (!resolvedScheduleId) {
-    const publishedSchedule = await Schedule.findOne({
-      employeeId,
-      workDate: targetDate,
-      status: "published",
-    });
-    if (publishedSchedule) {
-      resolvedScheduleId = publishedSchedule.shiftId || null;
-      hasPublishedSchedule = true;
-    }
-  }
+      const overlapping = await findOverlappingShift(employeeId, now, null);
+      if (overlapping) throw overlapError(overlapping);
 
-  const attendance = await Attendance.create({
-    employeeId,
-    scheduleId: resolvedScheduleId,
-    workDate: targetDate,
-    checkInAt: now,
-    hasPublishedSchedule,
-    status: "present",
-  });
+      const publishedSchedule = await Schedule.findOne({
+        employeeId,
+        workDate: targetDate,
+        status: "published",
+      });
 
-  refreshPayroll(employeeId, targetDate);
+      const resolvedScheduleId =
+        scheduleId || publishedSchedule?.shiftId || null;
+      const hasPublishedSchedule = Boolean(publishedSchedule);
+
+      const created = await Attendance.create({
+        employeeId,
+        scheduleId: resolvedScheduleId,
+        workDate: targetDate,
+        checkInAt: now,
+        hasPublishedSchedule,
+        status: "present",
+      });
+
+      return { attendance: created, todayCount: count };
+    },
+  );
+
+  refreshPayroll(employeeId, attendance.workDate);
 
   res.status(201).json({
     success: true,
@@ -241,98 +271,96 @@ exports.checkOut = catchAsync(async (req, res, next) => {
     return next(new AppError("Vui lòng đăng nhập để thực hiện Tan ca!", 401));
   }
 
-  const attendance = req.params.id
-    ? await Attendance.findById(req.params.id)
-    : await Attendance.findOne({
-        employeeId: currentUserId,
-        checkInAt: { $ne: null },
-        checkOutAt: null,
-      }).sort({ checkInAt: -1 });
+  const attendance = await withEmployeeLock(currentUserId, async () => {
+    const record = req.params.id
+      ? await Attendance.findById(req.params.id)
+      : await Attendance.findOne({
+          employeeId: currentUserId,
+          checkInAt: { $ne: null },
+          checkOutAt: null,
+        }).sort({ checkInAt: -1 });
 
-  if (!attendance) {
-    const todayStr = getTodayVN();
-    const approvedLeaveToday = await findApprovedLeaveForDate(
-      currentUserId,
-      todayStr,
-    );
-    if (approvedLeaveToday) {
-      return next(
-        new AppError(
+    if (!record) {
+      const todayStr = getTodayVN();
+      const approvedLeaveToday = await findApprovedLeaveForDate(
+        currentUserId,
+        todayStr,
+      );
+      if (approvedLeaveToday) {
+        throw new AppError(
           `Bạn đang có đơn nghỉ phép đã được duyệt vào ngày ${todayStr}, không thể chấm công Tan ca!`,
           400,
-        ),
-      );
+        );
+      }
+      throw new AppError("Bạn chưa có ca nào đang mở để Tan ca!", 404);
     }
-    return next(new AppError("Bạn chưa có ca nào đang mở để Tan ca!", 404));
-  }
 
-  if (String(attendance.employeeId) !== String(currentUserId)) {
-    return next(
-      new AppError(
+    if (String(record.employeeId) !== String(currentUserId)) {
+      throw new AppError(
         "Bạn không thể Tan ca cho bản ghi chấm công của người khác!",
         403,
-      ),
-    );
-  }
+      );
+    }
 
-  const approvedLeave = await findApprovedLeaveForDate(
-    attendance.employeeId,
-    attendance.workDate,
-  );
-  if (approvedLeave) {
-    return next(
-      new AppError(
-        `Bạn đang có đơn nghỉ phép đã được duyệt vào ngày ${attendance.workDate}, không thể chấm công Tan ca!`,
+    const approvedLeave = await findApprovedLeaveForDate(
+      record.employeeId,
+      record.workDate,
+    );
+    if (approvedLeave) {
+      throw new AppError(
+        `Bạn đang có đơn nghỉ phép đã được duyệt vào ngày ${record.workDate}, không thể chấm công Tan ca!`,
         400,
-      ),
+      );
+    }
+
+    if (!record.checkInAt) {
+      throw new AppError("Chưa Check-in, không thể Check-out!", 400);
+    }
+    if (record.checkOutAt) {
+      throw new AppError("Bản ghi này đã Check-out trước đó rồi!", 409);
+    }
+
+    const checkOutTime = new Date();
+    const overlapping = await findOverlappingShift(
+      record.employeeId,
+      record.checkInAt,
+      checkOutTime,
+      record._id,
     );
-  }
+    if (overlapping) throw overlapError(overlapping);
+    record.checkOutAt = checkOutTime;
 
-  if (!attendance.checkInAt) {
-    return next(new AppError("Chưa Check-in, không thể Check-out!", 400));
-  }
-  if (attendance.checkOutAt) {
-    return next(new AppError("Bản ghi này đã Check-out trước đó rồi!", 409));
-  }
+    const schedule = await Schedule.findOne({
+      employeeId: record.employeeId,
+      workDate: record.workDate,
+      status: "published",
+    }).populate("shiftId");
 
-  const checkOutTime = new Date();
-  const overlapping = await findOverlappingShift(
-    attendance.employeeId,
-    attendance.checkInAt,
-    checkOutTime,
-    attendance._id,
-  );
-  if (overlapping) return next(overlapError(overlapping));
-  attendance.checkOutAt = checkOutTime;
+    let shiftStart = null;
+    let shiftEnd = null;
+    if (schedule && schedule.shiftId) {
+      shiftStart = schedule.shiftId.startTime;
+      shiftEnd = schedule.shiftId.endTime;
+    }
 
-  const schedule = await Schedule.findOne({
-    employeeId: attendance.employeeId,
-    workDate: attendance.workDate,
-    status: "published",
-  }).populate("shiftId");
+    const metrics = calculateAttendanceMetrics(
+      record.checkInAt,
+      checkOutTime,
+      record.workDate,
+      shiftStart,
+      shiftEnd,
+    );
 
-  let shiftStart = null;
-  let shiftEnd = null;
-  if (schedule && schedule.shiftId) {
-    shiftStart = schedule.shiftId.startTime;
-    shiftEnd = schedule.shiftId.endTime;
-  }
+    record.minutesWorked = metrics.totalMinutes;
+    record.standardMinutes = metrics.standardMinutes;
+    record.overtimeMinutes = metrics.overtimeMinutes;
+    record.hasPublishedSchedule = metrics.hasPublishedSchedule;
 
-  const metrics = calculateAttendanceMetrics(
-    attendance.checkInAt,
-    checkOutTime,
-    attendance.workDate,
-    shiftStart,
-    shiftEnd,
-  );
+    record.status = metrics.totalMinutes === 0 ? "absent" : "present";
 
-  attendance.minutesWorked = metrics.totalMinutes;
-  attendance.standardMinutes = metrics.standardMinutes;
-  attendance.overtimeMinutes = metrics.overtimeMinutes;
-  attendance.hasPublishedSchedule = metrics.hasPublishedSchedule;
-  attendance.status = metrics.totalMinutes === 0 ? "absent" : "present";
-
-  await attendance.save();
+    await record.save();
+    return record;
+  });
 
   refreshPayroll(attendance.employeeId, attendance.workDate);
 
@@ -349,10 +377,23 @@ exports.getAttendances = catchAsync(async (req, res, next) => {
   const currentUserId = req.user ? req.user._id : null;
   const userRole = req.user ? req.user.role : "employee";
 
+  if (
+    month !== undefined &&
+    (typeof month !== "string" || !MONTH_REGEX.test(month))
+  ) {
+    return next(new AppError("Tham số month phải có dạng YYYY-MM!", 400));
+  }
+
   const filter = {};
 
   if (userRole === "admin_hr" || userRole === "manager") {
-    if (employeeId) {
+    if (employeeId !== undefined && employeeId !== "") {
+      if (
+        typeof employeeId !== "string" ||
+        !mongoose.Types.ObjectId.isValid(employeeId)
+      ) {
+        return next(new AppError("employeeId không hợp lệ!", 400));
+      }
       filter.employeeId = employeeId;
     }
   } else {
@@ -362,7 +403,7 @@ exports.getAttendances = catchAsync(async (req, res, next) => {
   }
 
   if (month) {
-    filter.workDate = { $regex: `^${month}` };
+    filter.workDate = { $gte: `${month}-01`, $lte: `${month}-31` };
   }
 
   const records = await Attendance.find(filter)
@@ -378,8 +419,9 @@ exports.getAttendances = catchAsync(async (req, res, next) => {
     const empIds = [
       ...new Set(
         needRecalc
-          .map((r) => String(r.employeeId?._id || r.employeeId))
-          .filter(Boolean),
+          .map((r) => r.employeeId?._id || r.employeeId)
+          .filter(Boolean)
+          .map(String),
       ),
     ];
     const dates = [...new Set(needRecalc.map((r) => r.workDate))];
@@ -399,6 +441,8 @@ exports.getAttendances = catchAsync(async (req, res, next) => {
       }
     }
 
+    const bulkOps = [];
+
     for (const r of needRecalc) {
       const empId = String(r.employeeId?._id || r.employeeId);
       const shift = scheduleMap.get(`${empId}_${r.workDate}`);
@@ -414,6 +458,27 @@ exports.getAttendances = catchAsync(async (req, res, next) => {
       r.standardMinutes = metrics.standardMinutes;
       r.overtimeMinutes = metrics.overtimeMinutes;
       r.hasPublishedSchedule = metrics.hasPublishedSchedule;
+
+      bulkOps.push({
+        updateOne: {
+          filter: { _id: r._id, standardMinutes: { $exists: false } },
+          update: {
+            $set: {
+              standardMinutes: metrics.standardMinutes,
+              overtimeMinutes: metrics.overtimeMinutes,
+              hasPublishedSchedule: metrics.hasPublishedSchedule,
+            },
+          },
+        },
+      });
+    }
+
+    if (bulkOps.length > 0) {
+      try {
+        await Attendance.bulkWrite(bulkOps, { ordered: false });
+      } catch (err) {
+        console.error("Lỗi lưu số phút tính bù:", err.message);
+      }
     }
   }
 
@@ -434,21 +499,18 @@ exports.getDashboardStats = catchAsync(async (req, res, next) => {
   const todayAttendances = await Attendance.find({ workDate: todayStr });
 
   const presentIds = new Set();
-  const lateIds = new Set();
   const absentIds = new Set();
 
   for (const a of todayAttendances) {
     const id = String(a.employeeId);
-    if (a.status === "present") presentIds.add(id);
-    else if (a.status === "late") lateIds.add(id);
+
+    if (a.status === "present" || a.status === "late") presentIds.add(id);
     else if (a.status === "absent") absentIds.add(id);
   }
 
   const presentCount = presentIds.size;
-  const lateCount = lateIds.size;
   const absentCount = absentIds.size;
-  const workingIds = new Set([...presentIds, ...lateIds]);
-  const totalWorkingToday = workingIds.size;
+  const totalWorkingToday = presentIds.size;
 
   const attendanceRate =
     totalEmployees > 0
@@ -465,47 +527,13 @@ exports.getDashboardStats = catchAsync(async (req, res, next) => {
       attendanceStats: {
         totalWorkingToday,
         presentCount,
-        lateCount,
         absentCount,
       },
     },
   });
 });
 
-exports.updateAttendance = catchAsync(async (req, res, next) => {
-  const currentUserId = req.user?._id;
-  const userRole = req.user?.role;
-
-  if (!currentUserId) {
-    return next(
-      new AppError("Vui lòng đăng nhập để chỉnh sửa chấm công!", 401),
-    );
-  }
-
-  if (userRole !== "admin_hr") {
-    return next(
-      new AppError(
-        "Chỉ quyền Admin HR mới được phép chỉnh sửa ca chấm công!",
-        403,
-      ),
-    );
-  }
-
-  const attendance = await Attendance.findById(req.params.id);
-  if (!attendance) {
-    return next(new AppError("Không tìm thấy bản ghi chấm công!", 404));
-  }
-
-  const isPrivileged = userRole === "admin_hr" || userRole === "manager";
-  if (
-    !isPrivileged &&
-    String(attendance.employeeId) !== String(currentUserId)
-  ) {
-    return next(
-      new AppError("Bạn không có quyền chỉnh sửa bản ghi chấm công này!", 403),
-    );
-  }
-
+const applyAttendanceUpdate = async (attendance, body) => {
   const {
     workDate,
     checkInTime,
@@ -513,10 +541,12 @@ exports.updateAttendance = catchAsync(async (req, res, next) => {
     checkOutTime,
     minutesWorked: customMinutesWorked,
     status,
-  } = req.body;
+  } = body;
+
+  const hasCustomMinutes = !isBlank(customMinutesWorked);
 
   const nextWorkDate =
-    typeof workDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(workDate.trim())
+    typeof workDate === "string" && DATE_REGEX.test(workDate.trim())
       ? workDate.trim()
       : attendance.workDate;
 
@@ -534,8 +564,7 @@ exports.updateAttendance = catchAsync(async (req, res, next) => {
   const hasCheckOutTime =
     typeof checkOutTime === "string" && Boolean(checkOutTime.trim());
   const hasCheckOutDate =
-    typeof checkOutDate === "string" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(checkOutDate.trim());
+    typeof checkOutDate === "string" && DATE_REGEX.test(checkOutDate.trim());
 
   if (hasCheckOutTime) {
     nextCheckOut = combineDateAndTimeVN(
@@ -549,13 +578,9 @@ exports.updateAttendance = catchAsync(async (req, res, next) => {
       isNaN(nextCheckOut.getTime()) ||
       (nextCheckIn && nextCheckOut <= nextCheckIn)
     ) {
-      return next(new AppError("Thời điểm ra phải sau thời điểm vào!", 400));
+      throw new AppError("Thời điểm ra phải sau thời điểm vào!", 400);
     }
-  } else if (
-    customMinutesWorked !== undefined &&
-    customMinutesWorked !== null &&
-    customMinutesWorked !== ""
-  ) {
+  } else if (hasCustomMinutes) {
     const targetMins = Math.max(
       0,
       Math.round(Number(customMinutesWorked) || 0),
@@ -578,7 +603,7 @@ exports.updateAttendance = catchAsync(async (req, res, next) => {
       nextCheckOut,
       attendance._id,
     );
-    if (overlapping) return next(overlapError(overlapping));
+    if (overlapping) throw overlapError(overlapping);
   }
 
   const oldWorkDate = attendance.workDate;
@@ -586,16 +611,19 @@ exports.updateAttendance = catchAsync(async (req, res, next) => {
   attendance.checkInAt = nextCheckIn;
   attendance.checkOutAt = nextCheckOut;
 
-  if (nextCheckIn && nextCheckOut) {
+  let shiftStart = null;
+  let shiftEnd = null;
+  if (nextCheckIn) {
     const schedule = await Schedule.findOne({
       employeeId: attendance.employeeId,
       workDate: nextWorkDate,
       status: "published",
     }).populate("shiftId");
+    shiftStart = schedule?.shiftId?.startTime || null;
+    shiftEnd = schedule?.shiftId?.endTime || null;
+  }
 
-    const shiftStart = schedule?.shiftId?.startTime || null;
-    const shiftEnd = schedule?.shiftId?.endTime || null;
-
+  if (nextCheckIn && nextCheckOut) {
     const metrics = calculateAttendanceMetrics(
       nextCheckIn,
       nextCheckOut,
@@ -604,12 +632,7 @@ exports.updateAttendance = catchAsync(async (req, res, next) => {
       shiftEnd,
     );
 
-    if (
-      customMinutesWorked !== undefined &&
-      customMinutesWorked !== null &&
-      customMinutesWorked !== "" &&
-      !hasCheckOutTime
-    ) {
+    if (hasCustomMinutes && !hasCheckOutTime) {
       const manualMins = Math.max(
         0,
         Math.round(Number(customMinutesWorked) || 0),
@@ -631,10 +654,9 @@ exports.updateAttendance = catchAsync(async (req, res, next) => {
 
     attendance.hasPublishedSchedule = metrics.hasPublishedSchedule;
   } else {
-    attendance.minutesWorked =
-      customMinutesWorked !== undefined && customMinutesWorked !== ""
-        ? Math.max(0, Math.round(Number(customMinutesWorked) || 0))
-        : 0;
+    attendance.minutesWorked = hasCustomMinutes
+      ? Math.max(0, Math.round(Number(customMinutesWorked) || 0))
+      : 0;
     attendance.standardMinutes = 0;
     attendance.overtimeMinutes = 0;
   }
@@ -647,12 +669,52 @@ exports.updateAttendance = catchAsync(async (req, res, next) => {
 
   await attendance.save();
 
-  refreshPayroll(attendance.employeeId, oldWorkDate);
-  if (nextWorkDate !== oldWorkDate) {
-    refreshPayroll(attendance.employeeId, nextWorkDate);
+  return { oldWorkDate, nextWorkDate };
+};
+
+exports.updateAttendance = catchAsync(async (req, res, next) => {
+  const currentUserId = req.user?._id;
+  const userRole = req.user?.role;
+
+  if (!currentUserId) {
+    return next(
+      new AppError("Vui lòng đăng nhập để chỉnh sửa chấm công!", 401),
+    );
   }
 
-  const populated = await Attendance.findById(attendance._id)
+  if (userRole !== "admin_hr") {
+    return next(
+      new AppError(
+        "Chỉ quyền Admin HR mới được phép chỉnh sửa ca chấm công!",
+        403,
+      ),
+    );
+  }
+
+  const target = await Attendance.findById(req.params.id)
+    .select("employeeId")
+    .lean();
+  if (!target) {
+    return next(new AppError("Không tìm thấy bản ghi chấm công!", 404));
+  }
+
+  const { oldWorkDate, nextWorkDate } = await withEmployeeLock(
+    target.employeeId,
+    async () => {
+      const attendance = await Attendance.findById(req.params.id);
+      if (!attendance) {
+        throw new AppError("Không tìm thấy bản ghi chấm công!", 404);
+      }
+      return applyAttendanceUpdate(attendance, req.body);
+    },
+  );
+
+  refreshPayroll(target.employeeId, oldWorkDate);
+  if (nextWorkDate !== oldWorkDate) {
+    refreshPayroll(target.employeeId, nextWorkDate);
+  }
+
+  const populated = await Attendance.findById(req.params.id)
     .populate("employeeId", "fullName employeeCode position email role")
     .lean();
 

@@ -161,7 +161,6 @@ export default function Dashboard() {
     attendanceStats: {
       totalWorkingToday: 0,
       presentCount: 0,
-      lateCount: 0,
       absentCount: 0,
     },
   });
@@ -565,26 +564,16 @@ export default function Dashboard() {
                           padding: "3px 10px",
                           borderRadius: "12px",
                           backgroundColor:
-                            item.status === "present"
-                              ? "#dcfce7"
-                              : item.status === "late"
-                                ? "#fef3c7"
-                                : "#fee2e2",
+                            item.status === "present" ? "#dcfce7" : "#fee2e2",
                           color:
-                            item.status === "present"
-                              ? "#16a34a"
-                              : item.status === "late"
-                                ? "#d97706"
-                                : "#dc2626",
+                            item.status === "present" ? "#16a34a" : "#dc2626",
                         }}
                       >
                         {item.status === "present"
                           ? "Có mặt"
-                          : item.status === "late"
-                            ? "Đi muộn"
-                            : item.status === "absent"
-                              ? "Vắng mặt"
-                              : item.status || "Chưa rõ"}
+                          : item.status === "absent"
+                            ? "Vắng mặt"
+                            : item.status || "Chưa rõ"}
                       </span>
                     </div>
                   </div>
