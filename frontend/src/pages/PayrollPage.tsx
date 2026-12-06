@@ -125,7 +125,9 @@ export default function PayrollPage() {
         const p = await getPayrolls(month);
         setRows(p.data);
         setMonthEnded(p.monthEnded);
-      } catch {}
+      } catch {
+        // Bỏ qua lỗi khi tự động làm mới, lần sau sẽ thử lại
+      }
     }, REFRESH_MS);
     return () => window.clearInterval(timer);
   }, [month, editing]);
@@ -431,7 +433,6 @@ export default function PayrollPage() {
 
                   <div className="pc-meta">
                     <span>⏱ {r.totalHours} giờ</span>
-                    <span>📅 {r.totalCredit} công</span>
                   </div>
 
                   <ul className="pc-lines">
