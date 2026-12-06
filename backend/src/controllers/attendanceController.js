@@ -52,7 +52,6 @@ const findApprovedLeaveForDate = async (employeeId, workDate) => {
   }).lean();
 };
 
-// Tính trọn thời gian từ lúc vào đến lúc ra, kể cả khi đã qua ngày khác
 const getWorkedRange = (inTime, outTime) => {
   const startMs = new Date(inTime).getTime();
   const endMs = Math.max(startMs, new Date(outTime).getTime());
@@ -65,9 +64,7 @@ const calculateAttendanceMetrics = (
   workDate,
   shiftStartStr,
   shiftEndStr,
-  existingWorkCreditToday = 0,
 ) => {
-  const round2 = (n) => Math.round(n * 100) / 100;
   const {
     startMs,
     endMs,
@@ -77,7 +74,6 @@ const calculateAttendanceMetrics = (
   const hasPublishedSchedule = Boolean(shiftStartStr && shiftEndStr);
   let standardMinutes = 0;
   let overtimeMinutes = totalMinutes;
-  let shiftTotalMins = 0;
 
   if (hasPublishedSchedule) {
     const shiftStart = buildShiftDateTime(workDate, shiftStartStr);
@@ -89,7 +85,6 @@ const calculateAttendanceMetrics = (
 
     const shiftStartMs = shiftStart.getTime();
     const shiftEndMs = shiftEnd.getTime();
-    shiftTotalMins = Math.round((shiftEndMs - shiftStartMs) / 60000);
 
     const overlapStart = Math.max(startMs, shiftStartMs);
     const overlapEnd = Math.min(endMs, shiftEndMs);
@@ -100,34 +95,17 @@ const calculateAttendanceMetrics = (
     overtimeMinutes = Math.max(0, totalMinutes - standardMinutes);
   }
 
-  let workCredit = 0;
-  if (shiftTotalMins > 0 && standardMinutes > 0) {
-    const rawCredit =
-      standardMinutes >= shiftTotalMins
-        ? 1
-        : round2(standardMinutes / shiftTotalMins);
-    const remaining = Math.max(0, round2(1 - existingWorkCreditToday));
-    workCredit = round2(Math.min(rawCredit, remaining));
-  }
-  const overtimeCredit = Math.floor(overtimeMinutes / 60);
-
   return {
     totalMinutes,
     standardMinutes,
     overtimeMinutes,
     hasPublishedSchedule,
-    workCredit,
-    overtimeCredit,
   };
 };
 
-// So sánh theo phút vì giao diện chỉ nhập và hiển thị đến phút
 const toMinute = (dateInput) =>
   Math.floor(new Date(dateInput).getTime() / 60000);
 
-// Tìm ca khác của cùng nhân viên bị trùng thời gian.
-// outTime = null nghĩa là ca chưa Tan ca (chưa có điểm kết thúc).
-// Ca sau được phép bắt đầu đúng phút ca trước kết thúc.
 const findOverlappingShift = async (employeeId, inTime, outTime, excludeId) => {
   const filter = { employeeId, checkInAt: { $ne: null } };
   if (excludeId) filter._id = { $ne: excludeId };
@@ -340,32 +318,18 @@ exports.checkOut = catchAsync(async (req, res, next) => {
     shiftEnd = schedule.shiftId.endTime;
   }
 
-  const previousToday = await Attendance.find({
-    employeeId: attendance.employeeId,
-    workDate: attendance.workDate,
-    _id: { $ne: attendance._id },
-    checkOutAt: { $ne: null },
-  });
-  const existingWorkCreditToday = previousToday.reduce(
-    (sum, item) => sum + (item.workCredit || 0),
-    0,
-  );
-
   const metrics = calculateAttendanceMetrics(
     attendance.checkInAt,
     checkOutTime,
     attendance.workDate,
     shiftStart,
     shiftEnd,
-    existingWorkCreditToday,
   );
 
   attendance.minutesWorked = metrics.totalMinutes;
   attendance.standardMinutes = metrics.standardMinutes;
   attendance.overtimeMinutes = metrics.overtimeMinutes;
   attendance.hasPublishedSchedule = metrics.hasPublishedSchedule;
-  attendance.workCredit = metrics.workCredit;
-  attendance.overtimeCredit = metrics.overtimeCredit;
   attendance.status = metrics.totalMinutes === 0 ? "absent" : "present";
 
   await attendance.save();
@@ -445,7 +409,6 @@ exports.getAttendances = catchAsync(async (req, res, next) => {
         r.workDate,
         shift?.startTime || null,
         shift?.endTime || null,
-        0,
       );
 
       r.standardMinutes = metrics.standardMinutes;
@@ -579,7 +542,6 @@ exports.updateAttendance = catchAsync(async (req, res, next) => {
       hasCheckOutDate ? checkOutDate.trim() : nextWorkDate,
       checkOutTime.trim(),
     );
-    // Không gửi ngày ra: giờ ra nhỏ hơn giờ vào được hiểu là ngày hôm sau
     if (!hasCheckOutDate && nextCheckIn && nextCheckOut < nextCheckIn) {
       nextCheckOut.setDate(nextCheckOut.getDate() + 1);
     }
@@ -606,11 +568,9 @@ exports.updateAttendance = catchAsync(async (req, res, next) => {
     }
     nextCheckOut = new Date(nextCheckIn.getTime() + targetMins * 60000);
   } else if (checkOutTime === "") {
-    // Admin HR chọn "--": xóa giờ ra, ca trở lại trạng thái chưa Tan ca
     nextCheckOut = null;
   }
 
-  // Chặn trước khi lưu: không cho hai ca của một nhân viên chồng giờ nhau
   if (nextCheckIn) {
     const overlapping = await findOverlappingShift(
       attendance.employeeId,
@@ -636,24 +596,12 @@ exports.updateAttendance = catchAsync(async (req, res, next) => {
     const shiftStart = schedule?.shiftId?.startTime || null;
     const shiftEnd = schedule?.shiftId?.endTime || null;
 
-    const otherToday = await Attendance.find({
-      employeeId: attendance.employeeId,
-      workDate: nextWorkDate,
-      _id: { $ne: attendance._id },
-      checkOutAt: { $ne: null },
-    });
-    const existingWorkCreditToday = otherToday.reduce(
-      (sum, item) => sum + (item.workCredit || 0),
-      0,
-    );
-
     const metrics = calculateAttendanceMetrics(
       nextCheckIn,
       nextCheckOut,
       nextWorkDate,
       shiftStart,
       shiftEnd,
-      existingWorkCreditToday,
     );
 
     if (
@@ -682,8 +630,6 @@ exports.updateAttendance = catchAsync(async (req, res, next) => {
     }
 
     attendance.hasPublishedSchedule = metrics.hasPublishedSchedule;
-    attendance.workCredit = metrics.workCredit;
-    attendance.overtimeCredit = metrics.overtimeCredit;
   } else {
     attendance.minutesWorked =
       customMinutesWorked !== undefined && customMinutesWorked !== ""
@@ -691,11 +637,9 @@ exports.updateAttendance = catchAsync(async (req, res, next) => {
         : 0;
     attendance.standardMinutes = 0;
     attendance.overtimeMinutes = 0;
-    attendance.workCredit = 0;
-    attendance.overtimeCredit = 0;
   }
 
-  if (status && ["present", "late", "absent"].includes(status)) {
+  if (status && ["present", "absent"].includes(status)) {
     attendance.status = status;
   } else {
     attendance.status = attendance.minutesWorked === 0 ? "absent" : "present";

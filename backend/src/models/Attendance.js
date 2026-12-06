@@ -40,14 +40,6 @@ const attendanceSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
-    workCredit: {
-      type: Number,
-      default: 0,
-    },
-    overtimeCredit: {
-      type: Number,
-      default: 0,
-    },
     status: {
       type: String,
       enum: ["present", "absent"],

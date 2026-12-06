@@ -9,7 +9,6 @@ export interface PayrollRow {
     position?: string;
   };
   month: string;
-  totalCredit: number;
   totalHours: number;
   baseSalary: number;
   hourRate: number;
@@ -66,9 +65,6 @@ export interface RequestListResponse {
 export interface MessageResponse {
   message: string;
 }
-
-// Mọi hàm bên dưới dùng chung api.ts (BASE_URL, gắn token, xử lý lỗi).
-// api.ts trả về { data }, ta bóc data ra để giữ nguyên kiểu trả về cũ.
 
 export const getPayrolls = async (month: string) => {
   const { data } = await api.get("/payroll", { params: { month } });

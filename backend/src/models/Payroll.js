@@ -8,7 +8,6 @@ const payrollSchema = new mongoose.Schema(
       required: true,
     },
     month: { type: String, required: true },
-    totalCredit: { type: Number, default: 0 },
     totalHours: { type: Number, default: 0 },
     baseSalary: { type: Number, required: true },
     hourRate: { type: Number, default: 40000 },

@@ -13,10 +13,10 @@ const SAMPLE_DATES = [
   "2026-11-06",
 ];
 
-const FULL_DAY = { in: "08:00", out: "17:00", minutes: 480, credit: 1 };
-const HALF_DAY = { in: "08:00", out: "12:00", minutes: 240, credit: 0.5 };
-const LATE_START = { in: "08:30", out: "17:30", minutes: 480, credit: 1 };
-const EARLY_END = { in: "08:00", out: "15:30", minutes: 390, credit: 1 };
+const FULL_DAY = { in: "08:00", out: "17:00", minutes: 480 };
+const HALF_DAY = { in: "08:00", out: "12:00", minutes: 240 };
+const LATE_START = { in: "08:30", out: "17:30", minutes: 480 };
+const EARLY_END = { in: "08:00", out: "15:30", minutes: 390 };
 
 const toDateVN = (date, time) => new Date(`${date}T${time}:00+07:00`);
 
@@ -32,7 +32,6 @@ const buildRecord = (employeeId, workDate, pattern) => {
     checkOutAt: toDateVN(workDate, shift.out),
     minutesWorked: shift.minutes,
     standardMinutes: shift.minutes,
-    workCredit: shift.credit,
   };
 };
 

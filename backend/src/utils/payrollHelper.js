@@ -104,7 +104,6 @@ async function loadStats(month, employeeId) {
       $group: {
         _id: "$employeeId",
         minutes: { $sum: "$minutesWorked" },
-        credit: { $sum: "$workCredit" },
         dates: { $addToSet: "$workDate" },
       },
     },
@@ -248,7 +247,6 @@ function buildRow(emp, stored, stat, month, leaveInfo) {
   }
 
   const totalHours = round2((stat?.minutes || 0) / 60);
-  const totalCredit = round1(stat?.credit || 0);
   const baseSalary = stored
     ? stored.baseSalary
     : BASE_SALARY[getPayrollRole(emp)];
@@ -264,7 +262,6 @@ function buildRow(emp, stored, stat, month, leaveInfo) {
     _id: stored?._id || null,
     employeeId: empInfo,
     month,
-    totalCredit,
     totalHours,
     baseSalary,
     hourRate,
@@ -333,7 +330,6 @@ async function finalizeMonth(month, userId) {
         filter: { employeeId: r.employeeId._id, month },
         update: {
           $set: {
-            totalCredit: r.totalCredit,
             totalHours: r.totalHours,
             baseSalary: r.baseSalary,
             hourRate: r.hourRate,
@@ -377,7 +373,6 @@ async function recalcPayroll(employeeId, month) {
 
   const stat = (await loadStats(month, employeeId)).get(String(employeeId));
   payroll.totalHours = round2((stat?.minutes || 0) / 60);
-  payroll.totalCredit = round1(stat?.credit || 0);
   const leave = await computeLeave(month, employeeId);
   payroll.leaveDays = leave.leaveDays;
   payroll.leaveDeduction = leave.leaveDeduction;

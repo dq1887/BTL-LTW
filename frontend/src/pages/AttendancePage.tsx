@@ -18,8 +18,6 @@ interface AttendanceRecord {
   minutesWorked: number;
   standardMinutes?: number;
   overtimeMinutes?: number;
-  workCredit: number;
-  overtimeCredit: number;
   status: string;
 }
 

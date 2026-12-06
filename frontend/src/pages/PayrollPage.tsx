@@ -125,9 +125,7 @@ export default function PayrollPage() {
         const p = await getPayrolls(month);
         setRows(p.data);
         setMonthEnded(p.monthEnded);
-      } catch {
-        // Bỏ qua lỗi khi tự động làm mới, lần sau sẽ thử lại
-      }
+      } catch {}
     }, REFRESH_MS);
     return () => window.clearInterval(timer);
   }, [month, editing]);
@@ -167,7 +165,6 @@ export default function PayrollPage() {
   const allFinalized = hasData && monthEnded && draftCount === 0;
   const totalPay = rows.reduce((s, r) => s + (r.total || 0), 0);
   const totalHours = rows.reduce((s, r) => s + (r.totalHours || 0), 0);
-  const totalCredit = rows.reduce((s, r) => s + (r.totalCredit || 0), 0);
 
   const totalBase = rows.reduce((s, r) => s + (r.baseSalary || 0), 0);
   const totalHourBonus = rows.reduce((s, r) => s + (r.hourBonus || 0), 0);
@@ -359,10 +356,6 @@ export default function PayrollPage() {
             </>
           ) : (
             <>
-              <div className="pay-stat">
-                <span className="pay-stat-label">Tổng công</span>
-                <span className="pay-stat-value">{totalCredit.toFixed(1)}</span>
-              </div>
               <div className="pay-stat">
                 <span className="pay-stat-label">Tổng giờ làm</span>
                 <span className="pay-stat-value">

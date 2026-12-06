@@ -8,7 +8,6 @@ const {
   isMonthEnded,
   lastDayOfMonth,
   hasAttendance,
-  round1,
   round2,
   loadStats,
   loadPayrollRows,
@@ -73,7 +72,6 @@ exports.updatePayroll = catchAsync(async (req, res, next) => {
   const newAdjustment = num("adjustment", adjustment, true);
   const stat = (await loadStats(month, employeeId)).get(String(employeeId));
   const totalHours = round2((stat?.minutes || 0) / 60);
-  const totalCredit = round1(stat?.credit || 0);
   const hourBonus = Math.round(totalHours * newRate);
   const { leaveDays, leaveDeduction, totalLeaveDays } = await computeLeave(
     month,
@@ -85,7 +83,6 @@ exports.updatePayroll = catchAsync(async (req, res, next) => {
     {
       $set: {
         totalHours,
-        totalCredit,
         baseSalary: newBase,
         hourRate: newRate,
         allowance: newAllowance,
