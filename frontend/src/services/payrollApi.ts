@@ -1,5 +1,4 @@
 import api from "./api";
-
 export interface PayrollRow {
   _id: string | null;
   employeeId: {
@@ -9,6 +8,7 @@ export interface PayrollRow {
     position?: string;
   };
   month: string;
+  totalCredit: number;
   totalHours: number;
   baseSalary: number;
   hourRate: number;
@@ -22,7 +22,6 @@ export interface PayrollRow {
   note: string;
   status: "draft" | "finalized";
 }
-
 export interface SalaryRequestRow {
   _id: string;
   employeeId: { _id: string; fullName: string; employeeCode?: string };
@@ -31,7 +30,6 @@ export interface SalaryRequestRow {
   status: "pending" | "resolved" | "rejected";
   reply: string;
 }
-
 export interface PayrollEdit {
   employeeId: string;
   month: string;
@@ -41,14 +39,12 @@ export interface PayrollEdit {
   adjustment: number;
   note: string;
 }
-
 export interface PayrollListResponse {
   canManage: boolean;
   monthEnded: boolean;
   currentUserId: string;
   data: PayrollRow[];
 }
-
 export interface FinalizeResponse {
   message: string;
   count: number;
@@ -56,12 +52,10 @@ export interface FinalizeResponse {
   total: number;
   finalizedAt: string;
 }
-
 export interface RequestListResponse {
   canManage: boolean;
   data: SalaryRequestRow[];
 }
-
 export interface MessageResponse {
   message: string;
 }
@@ -75,17 +69,14 @@ export const updatePayroll = async (body: PayrollEdit) => {
   const { data } = await api.put("/payroll/edit", body);
   return data as MessageResponse;
 };
-
 export const finalizePayroll = async (month: string) => {
   const { data } = await api.post("/payroll/finalize", { month });
   return data as FinalizeResponse;
 };
-
 export const getRequests = async () => {
   const { data } = await api.get("/payroll/requests");
   return data as RequestListResponse;
 };
-
 export const createRequest = async (body: {
   month: string;
   message: string;
@@ -93,7 +84,10 @@ export const createRequest = async (body: {
   const { data } = await api.post("/payroll/requests", body);
   return data as MessageResponse;
 };
-
+export const deleteRequest = async (id: string) => {
+  const { data } = await api.delete(`/payroll/requests/${id}`);
+  return data as MessageResponse;
+};
 export const handleRequest = async (
   id: string,
   body: { status: "resolved" | "rejected"; reply: string },
