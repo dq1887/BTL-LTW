@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   createRequest,
+  deleteRequest,
   finalizePayroll,
   getPayrolls,
   getRequests,
@@ -15,33 +16,27 @@ const money = (n: number) => (n ?? 0).toLocaleString("vi-VN") + " đ";
 const signed = (n: number) => (n > 0 ? "+" : "") + money(n);
 const PAGE_SIZE = 12;
 const REFRESH_MS = 30_000;
-
 const thisMonth = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 };
 const initial = (name?: string) =>
   (name || "?").trim().split(/\s+/).pop()!.charAt(0).toUpperCase();
-
 const REQUEST_STATUS: Record<string, { label: string; cls: string }> = {
   pending: { label: "Chờ xử lý", cls: "pending" },
   resolved: { label: "Đã xử lý", cls: "resolved" },
   rejected: { label: "Từ chối", cls: "rejected" },
 };
-
 const getErr = (e: unknown) =>
   e instanceof Error ? e.message : "Đã có lỗi xảy ra!";
-
 const detectDark = (): boolean => {
   if (typeof document === "undefined") return true;
   const el = document.querySelector(".page-content") || document.body;
   const m = getComputedStyle(el).color.match(/[\d.]+/g);
   if (!m || m.length < 3) return true;
   const [r, g, b] = m.map(Number);
-
   return 0.299 * r + 0.587 * g + 0.114 * b > 140;
 };
-
 type NumberField = "baseSalary" | "hourRate" | "allowance" | "adjustment";
 
 const FIELDS: { key: NumberField; label: string }[] = [
@@ -50,7 +45,6 @@ const FIELDS: { key: NumberField; label: string }[] = [
   { key: "allowance", label: "Phụ cấp" },
   { key: "adjustment", label: "Điều chỉnh (+/-)" },
 ];
-
 export default function PayrollPage() {
   const [month, setMonth] = useState(thisMonth());
   const [rows, setRows] = useState<PayrollRow[]>([]);
@@ -67,7 +61,6 @@ export default function PayrollPage() {
   const [finalizing, setFinalizing] = useState(false);
   const [isDark, setIsDark] = useState(detectDark);
   const [page, setPage] = useState(1);
-
   useEffect(() => {
     let timer: number | undefined;
     const check = () => {
@@ -83,12 +76,12 @@ export default function PayrollPage() {
     };
     observer.observe(document.documentElement, opts);
     observer.observe(document.body, opts);
+
     return () => {
       observer.disconnect();
       window.clearTimeout(timer);
     };
   }, []);
-
   const reload = () => {
     setLoading(true);
     setReloadKey((k) => k + 1);
@@ -117,7 +110,6 @@ export default function PayrollPage() {
       cancelled = true;
     };
   }, [month, reloadKey]);
-
   useEffect(() => {
     const timer = window.setInterval(async () => {
       if (document.hidden || editing) return;
@@ -125,16 +117,15 @@ export default function PayrollPage() {
         const p = await getPayrolls(month);
         setRows(p.data);
         setMonthEnded(p.monthEnded);
-      } catch {}
+      } catch {
+      }
     }, REFRESH_MS);
     return () => window.clearInterval(timer);
   }, [month, editing]);
-
   const sttMap = useMemo(
     () => new Map(rows.map((r, i) => [r.employeeId._id, i + 1])),
     [rows],
   );
-
   const visibleRows = useMemo(() => {
     const term = search.trim().toLowerCase();
     const filtered = rows.filter((r) => {
@@ -147,17 +138,14 @@ export default function PayrollPage() {
     });
     return filtered;
   }, [rows, search]);
-
   const totalPages = Math.max(1, Math.ceil(visibleRows.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const pageRows = visibleRows.slice(
     (currentPage - 1) * PAGE_SIZE,
     currentPage * PAGE_SIZE,
   );
-
   const hasData = rows.length > 0;
   const monthLabel = month.split("-").reverse().join("/");
-
   const finalizedCount = monthEnded
     ? rows.filter((r) => r.status === "finalized").length
     : 0;
@@ -165,6 +153,7 @@ export default function PayrollPage() {
   const allFinalized = hasData && monthEnded && draftCount === 0;
   const totalPay = rows.reduce((s, r) => s + (r.total || 0), 0);
   const totalHours = rows.reduce((s, r) => s + (r.totalHours || 0), 0);
+  const totalCredit = rows.reduce((s, r) => s + (r.totalCredit || 0), 0);
 
   const totalBase = rows.reduce((s, r) => s + (r.baseSalary || 0), 0);
   const totalHourBonus = rows.reduce((s, r) => s + (r.hourBonus || 0), 0);
@@ -189,7 +178,6 @@ export default function PayrollPage() {
       setFinalizing(false);
     }
   };
-
   const onSave = async () => {
     if (!editing) return;
     try {
@@ -211,7 +199,6 @@ export default function PayrollPage() {
       alert(getErr(e));
     }
   };
-
   const onSendRequest = async () => {
     try {
       await createRequest({ month, message: reqMsg });
@@ -221,7 +208,6 @@ export default function PayrollPage() {
       alert(getErr(e));
     }
   };
-
   const onHandle = async (id: string, status: "resolved" | "rejected") => {
     const reply = prompt("Phản hồi cho nhân viên (có thể bỏ trống):") ?? "";
     try {
@@ -231,7 +217,15 @@ export default function PayrollPage() {
       alert(getErr(e));
     }
   };
-
+  const onCancelRequest = async (id: string) => {
+    if (!confirm("Hủy yêu cầu này?")) return;
+    try {
+      await deleteRequest(id);
+      reload();
+    } catch (e) {
+      alert(getErr(e));
+    }
+  };
   const preview = editing
     ? Number(editing.baseSalary) +
       Math.round(editing.totalHours * Number(editing.hourRate)) +
@@ -239,7 +233,7 @@ export default function PayrollPage() {
       Number(editing.adjustment) -
       (editing.leaveDeduction || 0)
     : 0;
-
+  
   return (
     <div className="pay-page" data-pay-theme={isDark ? "dark" : "light"}>
       <div className="pay-header">
@@ -357,6 +351,10 @@ export default function PayrollPage() {
           ) : (
             <>
               <div className="pay-stat">
+                <span className="pay-stat-label">Tổng công</span>
+                <span className="pay-stat-value">{totalCredit.toFixed(1)}</span>
+              </div>
+              <div className="pay-stat">
                 <span className="pay-stat-label">Tổng giờ làm</span>
                 <span className="pay-stat-value">
                   {totalHours.toFixed(1)} giờ
@@ -426,6 +424,7 @@ export default function PayrollPage() {
 
                   <div className="pc-meta">
                     <span>⏱ {r.totalHours} giờ</span>
+
                   </div>
 
                   <ul className="pc-lines">
@@ -577,6 +576,16 @@ export default function PayrollPage() {
                   className="pay-link red"
                 >
                   ✖ Từ chối
+                </button>
+              </div>
+            )}
+            {!canManage && q.status === "pending" && (
+              <div className="pay-request-actions">
+                <button
+                  onClick={() => onCancelRequest(q._id)}
+                  className="pay-link red"
+                >
+                  🗑 Hủy yêu cầu
                 </button>
               </div>
             )}
