@@ -59,15 +59,27 @@ Hệ thống tích hợp chặt chẽ 7 phân hệ cốt lõi với luồng dữ
 - Thống kê tổng quan tình hình và tỷ lệ đi làm ngay trên trang Dashboard.
 
 6.  **Quản lý Nghỉ phép (Leave Requests):**
-    - Đa dạng loại nghỉ phép: Nghỉ phép năm (có lương), nghỉ ốm, việc riêng, thai sản.
-    - Tra cứu tự động ngày có ca làm việc thực tế trong khoảng xin nghỉ trước khi nộp đơn.
-    - Luồng xét duyệt thông minh: Trưởng phòng duyệt đơn cho nhân viên thuộc phòng mình; Admin HR quản lý toàn công ty; chặn tự duyệt đơn của chính mình.
-    - Bảo toàn lịch sử: Chỉ cho phép hủy/xóa các đơn đang chờ duyệt (`pending`).
+- Tạo đơn nghỉ phép: Nhân viên nhập loại nghỉ phép, ngày bắt đầu, ngày kết thúc và lý do nghỉ.
+- Quản lý đơn nghỉ: Hiển thị danh sách đơn nghỉ phép và trạng thái xử lý của từng đơn.
+- Sửa đơn nghỉ phép: Nhân viên được phép chỉnh sửa thông tin đơn khi đơn chưa được phê duyệt.
+- Xóa đơn nghỉ phép: Nhân viên được phép xóa đơn của mình khi đơn chưa được phê duyệt.
+- Quản lý loại nghỉ phép: Hỗ trợ nghỉ phép có lương và nghỉ không lương. Quỹ nghỉ phép có lương là 12 ngày/năm.
+- Kiểm tra điều kiện nghỉ: Kiểm tra ngày nghỉ hợp lệ, lịch làm việc, quỹ phép và các trường hợp trùng thời gian theo quy tắc nghiệp vụ.
+- Tính số ngày nghỉ: Tự động loại trừ thứ Bảy, Chủ nhật và các ngày lễ được cấu hình.
+- Phê duyệt đơn: Trưởng phòng xử lý đơn trong phạm vi phòng ban; Admin HR có quyền quản lý trên phạm vi toàn công ty.
+- Tích hợp chấm công và tính lương: Dữ liệu nghỉ phép đã được phê duyệt được sử dụng trong quá trình đối chiếu chấm công và cập nhật tính lương.
 
 7.  **Bảng lương & Chế độ đãi ngộ (Payroll):**
-    - Tự động tổng hợp dữ liệu công chuẩn, số giờ làm thực tế, ngày nghỉ phép hưởng lương.
-    - Tính toán lương cơ bản, phụ cấp, các khoản khấu trừ và lương thực nhận (Net Salary).
-    - Xuất phiếu lương minh bạch cho từng nhân viên.
+- Xem bảng lương theo tháng: hiển thị lương cơ bản, thưởng giờ, phụ cấp, khấu trừ nghỉ, điều chỉnh và thực nhận của từng nhân viên.
+- Phân quyền xem: Giám đốc / Kế toán xem toàn bộ nhân viên, nhân viên chỉ xem phiếu lương của mình.
+- Thống kê tổng quan: tổng số nhân viên, tổng lương cứng, tổng chi lương, số phiếu đã chốt.
+- Tìm kiếm và phân trang: tìm theo tên, mã nhân viên, chức vụ; 12 thẻ mỗi trang.
+- Tự động làm mới: tải lại dữ liệu mỗi 30 giây.
+- Sửa lương (Giám đốc / Kế toán): chỉnh lương cơ bản, thưởng mỗi giờ, phụ cấp, điều chỉnh (+/-) và ghi chú, có xem trước thực nhận dự kiến.
+- Chốt lương tháng (Giám đốc / Kế toán): chốt hàng loạt sau khi hết tháng và có dữ liệu chấm công.
+- Gửi yêu cầu sửa lương (nhân viên): gửi nội dung đề nghị cho kế toán.
+- Hủy yêu cầu (nhân viên): chỉ hủy được yêu cầu của mình đang chờ xử lý.
+- Xử lý yêu cầu (Giám đốc / Kế toán): chọn Đã xử lý hoặc Từ chối, kèm phản hồi cho nhân viên.
 
 ---
 
