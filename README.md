@@ -80,7 +80,7 @@ Hệ thống tích hợp chặt chẽ 7 phân hệ cốt lõi với luồng dữ
 - Gửi yêu cầu sửa lương (nhân viên): gửi nội dung đề nghị cho kế toán.
 - Hủy yêu cầu (nhân viên): chỉ hủy được yêu cầu của mình đang chờ xử lý.
 - Xử lý yêu cầu (Giám đốc / Kế toán): chọn Đã xử lý hoặc Từ chối, kèm phản hồi cho nhân viên.
-
+- Tích hợp chấm công và nghỉ phép để tính lương nhân viên 
 ---
 
 ## 3. CÔNG NGHỆ SỬ DỤNG
